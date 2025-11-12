@@ -1,0 +1,295 @@
+import 'package:flutter/material.dart';
+import '../../../profile/data/profile_storage.dart';
+import '../../data/health_record_storage.dart';
+import '../widgets/add_health_record_widgets.dart';
+
+class AddHealthRecordScreen extends StatefulWidget {
+  final HealthRecordType type;
+
+  const AddHealthRecordScreen({
+    super.key,
+    required this.type,
+  });
+
+  @override
+  State<AddHealthRecordScreen> createState() => _AddHealthRecordScreenState();
+}
+
+class _AddHealthRecordScreenState extends State<AddHealthRecordScreen> {
+  final _formKey = GlobalKey<FormState>();
+  
+  ProfileData? _selectedProfile;
+  
+  // BMI fields
+  final _heightController = TextEditingController();
+  final _weightController = TextEditingController();
+  
+  // Blood Pressure fields
+  final _systolicController = TextEditingController();
+  final _diastolicController = TextEditingController();
+  
+  // Heart Rate fields
+  final _heartRateController = TextEditingController();
+  
+  // Common fields
+  final _notesController = TextEditingController();
+  
+  double? _calculatedBMI;
+
+  String _getTypeTitle() {
+    switch (widget.type) {
+      case HealthRecordType.bmi:
+        return 'BMI';
+      case HealthRecordType.bloodPressure:
+        return 'huyết áp';
+      case HealthRecordType.heartRate:
+        return 'nhịp tim';
+    }
+  }
+
+  @override
+  void dispose() {
+    _heightController.dispose();
+    _weightController.dispose();
+    _systolicController.dispose();
+    _diastolicController.dispose();
+    _heartRateController.dispose();
+    _notesController.dispose();
+    super.dispose();
+  }
+
+  void _calculateBMI() {
+    if (_heightController.text.isNotEmpty && _weightController.text.isNotEmpty) {
+      double? height = double.tryParse(_heightController.text);
+      double? weight = double.tryParse(_weightController.text);
+      
+      if (height != null && weight != null && height > 0) {
+        setState(() {
+          double heightInMeters = height / 100;
+          _calculatedBMI = weight / (heightInMeters * heightInMeters);
+        });
+      }
+    }
+  }
+
+  void _saveRecord() {
+    if (_formKey.currentState!.validate()) {
+      if (_selectedProfile == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Vui lòng chọn thành viên'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+        return;
+      }
+
+      String recordId = DateTime.now().millisecondsSinceEpoch.toString();
+      
+      HealthRecord newRecord;
+      
+      switch (widget.type) {
+        case HealthRecordType.bmi:
+          double height = double.parse(_heightController.text);
+          double weight = double.parse(_weightController.text);
+          double bmi = _calculatedBMI ?? 0;
+          
+          newRecord = HealthRecord(
+            id: recordId,
+            profileId: _selectedProfile!.id,
+            profileName: _selectedProfile!.name,
+            recordDate: DateTime.now(),
+            type: HealthRecordType.bmi,
+            height: height,
+            weight: weight,
+            bmi: bmi,
+            notes: _notesController.text.isNotEmpty ? _notesController.text : null,
+          );
+          break;
+          
+        case HealthRecordType.bloodPressure:
+          int systolic = int.parse(_systolicController.text);
+          int diastolic = int.parse(_diastolicController.text);
+          
+          newRecord = HealthRecord(
+            id: recordId,
+            profileId: _selectedProfile!.id,
+            profileName: _selectedProfile!.name,
+            recordDate: DateTime.now(),
+            type: HealthRecordType.bloodPressure,
+            systolic: systolic,
+            diastolic: diastolic,
+            notes: _notesController.text.isNotEmpty ? _notesController.text : null,
+          );
+          break;
+          
+        case HealthRecordType.heartRate:
+          int heartRate = int.parse(_heartRateController.text);
+          
+          newRecord = HealthRecord(
+            id: recordId,
+            profileId: _selectedProfile!.id,
+            profileName: _selectedProfile!.name,
+            recordDate: DateTime.now(),
+            type: HealthRecordType.heartRate,
+            heartRate: heartRate,
+            notes: _notesController.text.isNotEmpty ? _notesController.text : null,
+          );
+          break;
+      }
+      
+      HealthRecordStorage().addRecord(newRecord);
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Đã lưu chỉ số thành công!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      
+      Navigator.pop(context, true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    List<ProfileData> profiles = ProfileStorage().getAllProfiles();
+    
+    return Scaffold(
+      backgroundColor: const Color(0xFFF5F7FA),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF4A90E2),
+        foregroundColor: Colors.white,
+        title: Text(
+          'Ghi nhận ${_getTypeTitle()}',
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        centerTitle: true,
+        elevation: 0,
+      ),
+      body: profiles.isEmpty
+          ? _buildEmptyProfileState()
+          : Form(
+              key: _formKey,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildSectionTitle('Chọn thành viên'),
+                    const SizedBox(height: 12),
+                    HealthProfileSelector(
+                      profiles: profiles,
+                      selectedProfile: _selectedProfile,
+                      onChanged: (value) {
+                        setState(() {
+                          _selectedProfile = value;
+                        });
+                      },
+                    ),
+                    
+                    const SizedBox(height: 24),
+                    
+                    _buildSectionTitle('Nhập chỉ số'),
+                    const SizedBox(height: 16),
+                    
+                    if (widget.type == HealthRecordType.bmi)
+                      BmiFields(
+                        heightController: _heightController,
+                        weightController: _weightController,
+                        calculatedBmi: _calculatedBMI,
+                        onChanged: _calculateBMI,
+                        statusBuilder: _getBMIStatus,
+                      ),
+
+                    if (widget.type == HealthRecordType.bloodPressure)
+                      BloodPressureFields(
+                        systolicController: _systolicController,
+                        diastolicController: _diastolicController,
+                      ),
+
+                    if (widget.type == HealthRecordType.heartRate)
+                      HeartRateField(controller: _heartRateController),
+                    
+                    const SizedBox(height: 24),
+                    
+                    _buildSectionTitle('Ghi chú (tùy chọn)'),
+                    const SizedBox(height: 12),
+                    NotesField(controller: _notesController),
+                    
+                    const SizedBox(height: 32),
+                    
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: ElevatedButton.icon(
+                        onPressed: _saveRecord,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF4A90E2),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        icon: const Icon(Icons.save, color: Colors.white),
+                        label: const Text(
+                          'Lưu chỉ số',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+    );
+  }
+
+  Widget _buildEmptyProfileState() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.people_outline, size: 80, color: Colors.grey[300]),
+          const SizedBox(height: 16),
+          Text(
+            'Chưa có thành viên nào',
+            style: TextStyle(
+              fontSize: 16,
+              color: Colors.grey[600],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Vui lòng thêm thành viên trước',
+            style: TextStyle(
+              fontSize: 14,
+              color: Colors.grey[500],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionTitle(String title) {
+    return Text(
+      title,
+      style: const TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.bold,
+        color: Color(0xFF2C3E50),
+      ),
+    );
+  }
+
+  String _getBMIStatus(double bmi) {
+    if (bmi < 18.5) return 'Thiếu cân';
+    if (bmi < 25) return 'Bình thường';
+    if (bmi < 30) return 'Thừa cân';
+    return 'Béo phì';
+  }
+}

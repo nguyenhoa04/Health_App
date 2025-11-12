@@ -1,0 +1,87 @@
+project_root/
+├─ lib/
+│  ├─ main.dart                                    // File chính khởi động app
+│  │
+│  ├─ app/
+│  │  └─ app.dart                                  // (Tùy chọn) Config app tổng thể
+│  │
+│  ├─ core/
+│  │  ├─ constants/
+│  │  │  └─ app_colors.dart                        // Màu sắc app
+│  │  ├─ theme/
+│  │  │  └─ app_theme.dart                         // Theme tổng thể
+│  │  └─ router/
+│  │     └─ app_router.dart                        // Quản lý routes
+│  │
+│  ├─ shared/
+│  │  └─ widgets/
+│  │     └─ custom_button.dart                     // Widget tái sử dụng
+│  │
+│  └─ features/
+│     │
+│     ├─ auth/
+│     │  ├─ data/
+│     │  │  ├─ datasources/
+│     │  │  │  └─ auth_local_datasource.dart       // Data source local
+│     │  │  └─ repositories/
+│     │  │     └─ auth_repository_impl.dart        // Implement repository
+│     │  │
+│     │  ├─ domain/
+│     │  │  ├─ entities/
+│     │  │  │  └─ user_entity.dart                 // Entity người dùng
+│     │  │  ├─ repositories/
+│     │  │  │  └─ auth_repository.dart             // Interface repository
+│     │  │  └─ usecases/
+│     │  │     ├─ sign_in_usecase.dart             // Use case đăng nhập
+│     │  │     └─ sign_up_usecase.dart             // Use case đăng ký
+│     │  │
+│     │  └─ presentation/
+│     │     ├─ pages/
+│     │     │  ├─ splash_screen.dart               // 🔹 Màn splash
+│     │     │  ├─ onboarding_screen.dart           // 🔹 Màn onboarding
+│     │     │  ├─ sign_in_screen.dart              // 🔹 Màn đăng nhập
+│     │     │  └─ sign_up_screen.dart              // 🔹 Màn đăng ký
+│     │     │
+│     │     ├─ controllers/
+│     │     │  └─ auth_controller.dart             // Controller/ViewModel
+│     │     │
+│     │     └─ widgets/
+│     │        ├─ social_login_button.dart         // Nút đăng nhập xã hội
+│     │        └─ auth_text_field.dart             // TextField tùy chỉnh
+│     │
+│     ├─ home/
+│     │  └─ presentation/
+│     │     └─ pages/
+│     │        └─ home_screen.dart                  // 🔹 Màn home
+│     │
+│     ├─ profile/                                   // Nhiệm vụ 1.0
+│     │  ├─ data/
+│     │  ├─ domain/
+│     │  └─ presentation/
+│     │
+│     ├─ vitals/                                    // Nhiệm vụ 2.0
+│     │  ├─ data/
+│     │  ├─ domain/
+│     │  └─ presentation/
+│     │
+│     ├─ charts/                                    // Nhiệm vụ 3.0
+│     │  ├─ data/
+│     │  ├─ domain/
+│     │  └─ presentation/
+│     │
+│     ├─ alerts/                                    // Nhiệm vụ 4.0
+│     │  ├─ data/
+│     │  ├─ domain/
+│     │  └─ presentation/
+│     │
+│     └─ search/                                    // Nhiệm vụ 5.0
+│        ├─ data/
+│        ├─ domain/
+│        └─ presentation/
+│
+├─ assets/
+│  └─ images/
+│     ├─ google_logo.png                            // Logo Google (optional)
+│     └─ facebook_logo.png                          // Logo Facebook (optional)
+│
+└─ pubspec.yaml                                      // File config dependencies

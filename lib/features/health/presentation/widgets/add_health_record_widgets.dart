@@ -41,17 +41,24 @@ class HealthProfileSelector extends StatelessWidget {
             return DropdownMenuItem<ProfileData>(
               value: profile,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 child: Row(
                   children: [
                     CircleAvatar(
                       radius: 20,
                       backgroundColor: const Color(0xFF4A90E2).withOpacity(0.1),
-                      backgroundImage:
-                          profile.avatar != null ? FileImage(profile.avatar!) : null,
+                      backgroundImage: profile.avatar != null
+                          ? FileImage(profile.avatar!)
+                          : null,
                       child: profile.avatar == null
-                          ? const Icon(Icons.person,
-                              color: Color(0xFF4A90E2), size: 20)
+                          ? const Icon(
+                              Icons.person,
+                              color: Color(0xFF4A90E2),
+                              size: 20,
+                            )
                           : null,
                     ),
                     const SizedBox(width: 12),
@@ -187,10 +194,7 @@ class BmiFields extends StatelessWidget {
                     ),
                     Text(
                       statusBuilder(calculatedBmi!),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                      ),
+                      style: const TextStyle(color: Colors.white, fontSize: 14),
                     ),
                   ],
                 ),
@@ -268,10 +272,7 @@ class BloodPressureFields extends StatelessWidget {
 }
 
 class HeartRateField extends StatelessWidget {
-  const HeartRateField({
-    super.key,
-    required this.controller,
-  });
+  const HeartRateField({super.key, required this.controller});
 
   final TextEditingController controller;
 

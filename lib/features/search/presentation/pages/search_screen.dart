@@ -51,15 +51,16 @@ class _SearchScreenState extends State<SearchScreen> {
 
   void _performSearch() {
     String query = _searchController.text.toLowerCase().trim();
-    
+
     setState(() {
       _filteredProfiles = _allProfiles.where((profile) {
-        bool matchesSearch = query.isEmpty ||
+        bool matchesSearch =
+            query.isEmpty ||
             profile.name.toLowerCase().contains(query) ||
             profile.age.toString().contains(query);
 
-        bool matchesRole = _selectedRole == 'Tất cả' || 
-            profile.role == _selectedRole;
+        bool matchesRole =
+            _selectedRole == 'Tất cả' || profile.role == _selectedRole;
 
         return matchesSearch && matchesRole;
       }).toList();

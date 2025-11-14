@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../../profile/data/profile_storage.dart';
+import 'package:ui_healthapp/core/network/api_exception.dart';
+import 'package:ui_healthapp/features/auth/auth_dependencies.dart';
+import 'package:ui_healthapp/features/auth/domain/usecases/get_cached_user_usecase.dart';
+
 import '../../data/health_record_storage.dart';
 import '../widgets/health_metrics_widgets.dart';
 import 'add_health_record_screen.dart';
@@ -11,23 +14,78 @@ class HealthMetricsScreen extends StatefulWidget {
   State<HealthMetricsScreen> createState() => _HealthMetricsScreenState();
 }
 
-class _HealthMetricsScreenState extends State<HealthMetricsScreen> with SingleTickerProviderStateMixin {
+class _HealthMetricsScreenState extends State<HealthMetricsScreen>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  
+  late final HealthRecordStorage _storage;
+  late final GetCachedUserUseCase _getCachedUserUseCase;
+  bool _isLoading = true;
+  bool _isRefreshing = false;
+  int? _currentUserId;
+
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+    _storage = HealthRecordStorage();
+    _getCachedUserUseCase = GetCachedUserUseCase(
+      AuthDependencies.buildRepository(),
+    );
+    _storage.addListener(_handleStorageChanged);
+    _bootstrap();
   }
 
   @override
   void dispose() {
+    _storage.removeListener(_handleStorageChanged);
     _tabController.dispose();
     super.dispose();
   }
 
-  void _refreshData() {
-    setState(() {});
+  Future<void> _bootstrap() async {
+    try {
+      final user = await _getCachedUserUseCase();
+      if (user != null) {
+        await _storage.initialize(userId: user.id);
+      }
+      if (!mounted) return;
+      setState(() {
+        _currentUserId = user?.id;
+        _isLoading = false;
+      });
+    } on ApiException catch (error) {
+      _showMessage(error.message, true);
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    } catch (_) {
+      if (mounted) {
+        _showMessage('Không thể tải dữ liệu chỉ số.', true);
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  void _handleStorageChanged() {
+    if (mounted && !_isLoading) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _handleRefresh() async {
+    if (_isRefreshing) return;
+    setState(() => _isRefreshing = true);
+    try {
+      await _storage.refresh();
+    } on ApiException catch (error) {
+      _showMessage(error.message, true);
+    } catch (_) {
+      _showMessage('Không thể làm mới dữ liệu.', true);
+    } finally {
+      if (mounted) {
+        setState(() => _isRefreshing = false);
+      }
+    }
   }
 
   @override
@@ -65,7 +123,9 @@ class _HealthMetricsScreenState extends State<HealthMetricsScreen> with SingleTi
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showAddRecordOptions(),
+        onPressed: _currentUserId == null
+            ? null
+            : () => _showAddRecordOptions(),
         backgroundColor: const Color(0xFF4A90E2),
         icon: const Icon(Icons.add),
         label: const Text('Ghi nhận'),
@@ -74,13 +134,14 @@ class _HealthMetricsScreenState extends State<HealthMetricsScreen> with SingleTi
   }
 
   Widget _buildRecordList(HealthRecordType type) {
-    List<HealthRecord> records = HealthRecordStorage().getRecordsByType(type);
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final records = _storage.getRecordsByType(type);
     return HealthRecordList(
       records: records,
       type: type,
-      onRefresh: () async {
-        _refreshData();
-      },
+      onRefresh: _handleRefresh,
       onRecordTap: _showRecordDetail,
     );
   }
@@ -114,10 +175,7 @@ class _HealthMetricsScreenState extends State<HealthMetricsScreen> with SingleTi
           children: [
             const Text(
               'Chọn loại chỉ số',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 20),
             ListTile(
@@ -174,7 +232,7 @@ class _HealthMetricsScreenState extends State<HealthMetricsScreen> with SingleTi
     );
 
     if (result == true) {
-      _refreshData();
+      await _handleRefresh();
     }
   }
 
@@ -204,10 +262,7 @@ class _HealthMetricsScreenState extends State<HealthMetricsScreen> with SingleTi
             const SizedBox(height: 24),
             Text(
               'Chi tiết bản ghi',
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 20),
             _buildDetailRow('Người ghi', record.profileName),
@@ -215,18 +270,18 @@ class _HealthMetricsScreenState extends State<HealthMetricsScreen> with SingleTi
             _buildDetailRow('Loại', _getTypeName(record.type)),
             _buildDetailRow('Giá trị', record.displayValue),
             _buildDetailRow('Trạng thái', record.status),
-            
+
             if (record.type == HealthRecordType.bmi) ...[
               const Divider(height: 32),
               _buildDetailRow('Chiều cao', '${record.height} cm'),
               _buildDetailRow('Cân nặng', '${record.weight} kg'),
             ],
-            
+
             if (record.notes != null && record.notes!.isNotEmpty) ...[
               const Divider(height: 32),
               _buildDetailRow('Ghi chú', record.notes!),
             ],
-            
+
             const SizedBox(height: 24),
             SizedBox(
               width: double.infinity,
@@ -256,13 +311,7 @@ class _HealthMetricsScreenState extends State<HealthMetricsScreen> with SingleTi
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 15,
-              color: Colors.grey[600],
-            ),
-          ),
+          Text(label, style: TextStyle(fontSize: 15, color: Colors.grey[600])),
           Flexible(
             child: Text(
               value,
@@ -302,20 +351,31 @@ class _HealthMetricsScreenState extends State<HealthMetricsScreen> with SingleTi
             child: const Text('Hủy'),
           ),
           TextButton(
-            onPressed: () {
-              HealthRecordStorage().deleteRecord(record.id);
+            onPressed: () async {
               Navigator.pop(context);
-              _refreshData();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Đã xóa bản ghi'),
-                  backgroundColor: Colors.green,
-                ),
-              );
+              try {
+                await _storage.deleteRecord(record.id);
+                if (!mounted) return;
+                _showMessage('Đã xóa bản ghi', false);
+              } on ApiException catch (error) {
+                _showMessage(error.message, true);
+              } catch (_) {
+                _showMessage('Không thể xóa bản ghi', true);
+              }
             },
             child: const Text('Xóa', style: TextStyle(color: Colors.red)),
           ),
         ],
+      ),
+    );
+  }
+
+  void _showMessage(String message, bool isError) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? Colors.red : Colors.green,
       ),
     );
   }

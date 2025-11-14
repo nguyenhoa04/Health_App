@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 
+import 'package:ui_healthapp/core/network/api_exception.dart';
 import 'package:ui_healthapp/core/router/app_routes.dart';
+import 'package:ui_healthapp/features/auth/auth_dependencies.dart';
+import 'package:ui_healthapp/features/auth/domain/usecases/sign_in_usecase.dart';
 import 'package:ui_healthapp/features/auth/presentation/widgets/sign_in_widgets.dart';
+import 'package:ui_healthapp/features/health/data/health_record_storage.dart';
 
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
@@ -16,10 +20,13 @@ class _SignInScreenState extends State<SignInScreen> {
   final _passwordController = TextEditingController();
   bool _isPasswordVisible = false;
   bool _isLoading = false;
+  late final SignInUseCase _signInUseCase;
 
-  // Tài khoản demo như yêu cầu
-  static const String demoEmail = 'hung123@gmail.com';
-  static const String demoPassword = '123456';
+  @override
+  void initState() {
+    super.initState();
+    _signInUseCase = SignInUseCase(AuthDependencies.buildRepository());
+  }
 
   @override
   void dispose() {
@@ -28,45 +35,53 @@ class _SignInScreenState extends State<SignInScreen> {
     super.dispose();
   }
 
-  // Hàm xử lý đăng nhập demo
   Future<void> _handleSignIn() async {
     if (_formKey.currentState!.validate()) {
+      FocusScope.of(context).unfocus();
       setState(() {
         _isLoading = true;
       });
 
-      // Giả lập thời gian xử lý đăng nhập
-      await Future.delayed(const Duration(seconds: 2));
+      try {
+        final user = await _signInUseCase(
+          SignInParams(
+            email: _emailController.text.trim(),
+            password: _passwordController.text,
+          ),
+        );
+        await HealthRecordStorage().initialize(
+          userId: user.id,
+          forceRefresh: true,
+        );
 
-      // Kiểm tra tài khoản demo
-      if (_emailController.text == demoEmail && 
-          _passwordController.text == demoPassword) {
-        // Đăng nhập thành công - chuyển về home và xóa stack
+        if (!mounted) return;
+
+        Navigator.pushReplacementNamed(context, AppRoutes.home);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Chào mừng ${user.fullName ?? user.email}!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      } on ApiException catch (error) {
+        _showError(error.message);
+      } catch (_) {
+        _showError('Có lỗi xảy ra, vui lòng thử lại.');
+      } finally {
         if (mounted) {
-          Navigator.pushReplacementNamed(context, AppRoutes.home);
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Đăng nhập thành công!'),
-              backgroundColor: Colors.green,
-            ),
-          );
-        }
-      } else {
-        // Đăng nhập thất bại
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Email hoặc mật khẩu không đúng!'),
-              backgroundColor: Colors.red,
-            ),
-          );
+          setState(() {
+            _isLoading = false;
+          });
         }
       }
-
-      setState(() {
-        _isLoading = false;
-      });
     }
+  }
+
+  void _showError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.red),
+    );
   }
 
   @override
@@ -121,22 +136,24 @@ class _SignInScreenState extends State<SignInScreen> {
                               ),
                             );
                           },
-                          onSubmit: _handleSignIn,
+                          onSubmit: () => _handleSignIn(),
                         ),
                         SignInSocialButtons(
                           onGoogleTap: () {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content:
-                                    Text('Đăng nhập Google sẽ được tích hợp sau!'),
+                                content: Text(
+                                  'Đăng nhập Google sẽ được tích hợp sau!',
+                                ),
                               ),
                             );
                           },
                           onAppleTap: () {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content:
-                                    Text('Đăng nhập Apple sẽ được tích hợp sau!'),
+                                content: Text(
+                                  'Đăng nhập Apple sẽ được tích hợp sau!',
+                                ),
                               ),
                             );
                           },
@@ -157,8 +174,6 @@ class _SignInScreenState extends State<SignInScreen> {
                 SignUpPrompt(
                   onTap: () => Navigator.pushNamed(context, AppRoutes.signUp),
                 ),
-                const SizedBox(height: 16),
-                const DemoAccountInfoBox(),
               ],
             ),
           ),

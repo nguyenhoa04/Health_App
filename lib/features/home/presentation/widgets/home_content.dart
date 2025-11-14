@@ -1,21 +1,148 @@
 import 'package:flutter/material.dart';
 
+import 'package:ui_healthapp/core/network/api_exception.dart';
 import 'package:ui_healthapp/core/router/app_routes.dart';
+import 'package:ui_healthapp/features/auth/auth_dependencies.dart';
+import 'package:ui_healthapp/features/auth/domain/usecases/get_cached_user_usecase.dart';
+import 'package:ui_healthapp/features/auth/domain/usecases/sign_out_usecase.dart';
 
 import '../../../alerts/data/alert_model.dart';
 import '../../../alerts/presentation/pages/alerts_screen.dart';
+import '../../../alerts/presentation/widgets/alerts_widgets.dart'
+    show AlertCard;
 import '../../../charts/presentation/pages/charts_screen.dart';
+import '../../../health/data/health_insights_service.dart';
 import '../../../health/data/health_record_storage.dart';
+import '../../../health/data/metrics_summary.dart';
 import '../../../health/presentation/pages/add_health_record_screen.dart';
 import '../../../health/presentation/pages/health_metrics_screen.dart';
 import '../../../profile/data/profile_storage.dart';
 import '../../../profile/presentation/pages/profile_list_screen.dart';
 
-class HomeContent extends StatelessWidget {
+class HomeContent extends StatefulWidget {
   const HomeContent({super.key});
 
   @override
+  State<HomeContent> createState() => _HomeContentState();
+}
+
+class _HomeContentState extends State<HomeContent> {
+  late final HealthRecordStorage _storage;
+  late final HealthInsightsService _insightsService;
+  late final GetCachedUserUseCase _getCachedUserUseCase;
+  List<HealthRecord> _records = [];
+  List<HealthRecord> _recentRecords = [];
+  List<HealthAlert> _serverAlerts = [];
+  MetricsAggregateSummary? _metricsSummary;
+  String _greetingName = 'Gia đình';
+  bool _isLoadingRecords = true;
+  bool _isLoadingInsights = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _storage = HealthRecordStorage();
+    _storage.addListener(_handleStorageChanged);
+    _insightsService = HealthInsightsService();
+    _getCachedUserUseCase = GetCachedUserUseCase(
+      AuthDependencies.buildRepository(),
+    );
+    _loadInitialData();
+  }
+
+  @override
+  void dispose() {
+    _storage.removeListener(_handleStorageChanged);
+    super.dispose();
+  }
+
+  Future<void> _loadInitialData() async {
+    try {
+      final user = await _getCachedUserUseCase();
+      if (user != null) {
+        await _storage.initialize(userId: user.id);
+      }
+      if (!mounted) return;
+      setState(() {
+        _greetingName = user?.fullName?.isNotEmpty == true
+            ? user!.fullName!
+            : user?.email ?? 'Gia đình';
+        _records = _storage.getAllRecords();
+        _isLoadingRecords = false;
+      });
+      if (user != null) {
+        await _loadInsights(user.id);
+      }
+    } on ApiException catch (error) {
+      _showMessage(error.message, true);
+      if (mounted) {
+        setState(() => _isLoadingRecords = false);
+      }
+    } catch (_) {
+      if (mounted) {
+        _showMessage('Không thể tải dữ liệu sức khỏe.', true);
+        setState(() => _isLoadingRecords = false);
+      }
+    }
+  }
+
+  void _handleStorageChanged() {
+    if (!mounted) return;
+    setState(() {
+      _records = _storage.getAllRecords();
+      _isLoadingRecords = false;
+    });
+  }
+
+  Future<void> _loadInsights(int userId) async {
+    setState(() => _isLoadingInsights = true);
+    try {
+      final recentFuture = _insightsService.fetchRecentMetrics(
+        userId: userId,
+        limit: 6,
+      );
+      final summaryFuture = _insightsService.fetchAggregates(userId: userId);
+      final alertsFuture = _insightsService.fetchServerAlerts(
+        userId: userId,
+        limit: 6,
+      );
+
+      final recent = await recentFuture;
+      final summary = await summaryFuture;
+      final alerts = await alertsFuture;
+
+      if (!mounted) return;
+      setState(() {
+        _recentRecords = recent;
+        _metricsSummary = summary;
+        _serverAlerts = alerts;
+        _isLoadingInsights = false;
+      });
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      _showMessage(error.message, true);
+      setState(() => _isLoadingInsights = false);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoadingInsights = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final profileCount =
+        _metricsSummary?.profilesTracked ?? ProfileStorage().count;
+    final totalRecords = _metricsSummary?.totalRecords ?? _records.length;
+    final lastUpdatedLabel = _formatSummaryTime(
+      _metricsSummary?.latestRecordedAt,
+    );
+    final recentActivityRecords = _recentRecords.isNotEmpty
+        ? _recentRecords
+        : _records;
+    final isRecentLoading =
+        (recentActivityRecords.isEmpty && _isLoadingRecords) ||
+        (_recentRecords.isEmpty && _isLoadingInsights);
+
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
       body: SafeArea(
@@ -42,10 +169,10 @@ class HomeContent extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Column(
+                        Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
+                            const Text(
                               'Xin chào 👋',
                               style: TextStyle(
                                 color: Colors.white70,
@@ -54,8 +181,8 @@ class HomeContent extends StatelessWidget {
                             ),
                             SizedBox(height: 4),
                             Text(
-                              'Gia đình Hùng',
-                              style: TextStyle(
+                              _greetingName,
+                              style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 24,
                                 fontWeight: FontWeight.bold,
@@ -66,38 +193,20 @@ class HomeContent extends StatelessWidget {
                         Row(
                           children: [
                             IconButton(
-                              icon: const Icon(Icons.notifications_outlined,
-                                  color: Colors.white),
+                              icon: const Icon(
+                                Icons.notifications_outlined,
+                                color: Colors.white,
+                              ),
                               onPressed: () {
                                 _showNotificationsDropdown(context);
                               },
                             ),
                             IconButton(
-                              icon: const Icon(Icons.settings_outlined,
-                                  color: Colors.white),
-                              onPressed: () {
-                                showDialog(
-                                  context: context,
-                                  builder: (context) => AlertDialog(
-                                    title: const Text('Đăng xuất'),
-                                    content: const Text(
-                                        'Bạn có muốn đăng xuất không?'),
-                                    actions: [
-                                      TextButton(
-                                        onPressed: () => Navigator.pop(context),
-                                        child: const Text('Hủy'),
-                                      ),
-                                      TextButton(
-                                        onPressed: () {
-                                          Navigator.pushReplacementNamed(
-                                              context, AppRoutes.onboarding);
-                                        },
-                                        child: const Text('Đăng xuất'),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              },
+                              icon: const Icon(
+                                Icons.settings_outlined,
+                                color: Colors.white,
+                              ),
+                              onPressed: () => _showLogoutDialog(context),
                             ),
                           ],
                         ),
@@ -111,23 +220,23 @@ class HomeContent extends StatelessWidget {
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: Colors.white30),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
                           HealthStatItem(
                             icon: Icons.family_restroom,
-                            value: '4',
+                            value: profileCount.toString(),
                             label: 'Thành viên',
                           ),
                           HealthStatItem(
                             icon: Icons.favorite,
-                            value: '98%',
-                            label: 'Sức khỏe',
+                            value: totalRecords.toString(),
+                            label: 'Bản ghi',
                           ),
                           HealthStatItem(
-                            icon: Icons.calendar_today,
-                            value: '15',
-                            label: 'Ngày theo dõi',
+                            icon: Icons.update,
+                            value: lastUpdatedLabel,
+                            label: 'Lần cập nhật',
                           ),
                         ],
                       ),
@@ -164,7 +273,8 @@ class HomeContent extends StatelessWidget {
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (context) => const ProfileListScreen(),
+                                  builder: (context) =>
+                                      const ProfileListScreen(),
                                 ),
                               );
                             },
@@ -181,7 +291,8 @@ class HomeContent extends StatelessWidget {
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (context) => const HealthMetricsScreen(),
+                                  builder: (context) =>
+                                      const HealthMetricsScreen(),
                                 ),
                               );
                             },
@@ -246,10 +357,47 @@ class HomeContent extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: RecentActivityList(
-                  records: HealthRecordStorage().getAllRecords().toList(),
+                  records: recentActivityRecords,
+                  isLoading: isRecentLoading,
                 ),
               ),
               const SizedBox(height: 24),
+              if (_serverAlerts.isNotEmpty) ...[
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 24),
+                  child: Text(
+                    'Cảnh báo mới nhất',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF2C3E50),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Column(
+                    children: _serverAlerts.take(3).map((alert) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: AlertCard(alert: alert),
+                      );
+                    }).toList(),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const AlertsScreen(),
+                      ),
+                    );
+                  },
+                  child: const Text('Xem tất cả cảnh báo'),
+                ),
+              ],
             ],
           ),
         ),
@@ -262,6 +410,41 @@ class HomeContent extends StatelessWidget {
         child: const Icon(Icons.add, color: Colors.white, size: 28),
       ),
     );
+  }
+
+  void _showLogoutDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Đăng xuất'),
+        content: const Text('Bạn có muốn đăng xuất khỏi ứng dụng?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Hủy'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              _handleLogout(context);
+            },
+            child: const Text('Đăng xuất'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _handleLogout(BuildContext context) async {
+    final navigator = Navigator.of(context);
+    final signOutUseCase = SignOutUseCase(AuthDependencies.buildRepository());
+
+    await signOutUseCase();
+    HealthRecordStorage().clear();
+
+    if (!navigator.mounted) return;
+
+    navigator.pushNamedAndRemoveUntil(AppRoutes.onboarding, (route) => false);
   }
 
   void _showQuickAddDialog(BuildContext context) {
@@ -285,36 +468,42 @@ class HomeContent extends StatelessWidget {
   }
 
   void _showNotificationsDropdown(BuildContext context) {
-    List<HealthRecord> healthRecords =
-        HealthRecordStorage().getAllRecords().toList();
+    List<HealthRecord> healthRecords = List<HealthRecord>.from(_records);
     healthRecords.sort((a, b) => b.recordDate.compareTo(a.recordDate));
 
     List<ProfileData> profiles = ProfileStorage().getAllProfiles();
 
     List<NotificationItem> notifications = [];
 
-    List<HealthAlert> alerts =
-        AlertGenerator.generateAlertsFromRecords(healthRecords);
+    final alerts = _serverAlerts.isNotEmpty
+        ? _serverAlerts
+        : AlertGenerator.generateAlertsFromRecords(healthRecords);
     for (var alert in alerts.take(3)) {
-      notifications.add(NotificationItem(
-        icon: Icons.warning_amber,
-        iconColor: alert.level == AlertLevel.danger ? Colors.red : Colors.orange,
-        title: alert.message,
-        subtitle: alert.profileName,
-        time: _getTimeAgo(alert.timestamp),
-        type: 'alert',
-      ));
+      notifications.add(
+        NotificationItem(
+          icon: Icons.warning_amber,
+          iconColor: alert.level == AlertLevel.danger
+              ? Colors.red
+              : Colors.orange,
+          title: alert.message,
+          subtitle: alert.profileName,
+          time: _getTimeAgo(alert.timestamp),
+          type: 'alert',
+        ),
+      );
     }
 
     for (var profile in profiles.take(2)) {
-      notifications.add(NotificationItem(
-        icon: Icons.person,
-        iconColor: Colors.blue,
-        title: 'Hồ sơ cập nhật',
-        subtitle: profile.name,
-        time: '3 giờ trước',
-        type: 'profile',
-      ));
+      notifications.add(
+        NotificationItem(
+          icon: Icons.person,
+          iconColor: Colors.blue,
+          title: 'Hồ sơ cập nhật',
+          subtitle: profile.name,
+          time: '3 giờ trước',
+          type: 'profile',
+        ),
+      );
     }
 
     showDialog(
@@ -345,14 +534,18 @@ class HomeContent extends StatelessWidget {
                   backgroundColor: notification.iconColor.withOpacity(0.1),
                   child: Icon(notification.icon, color: notification.iconColor),
                 ),
-                title: Text(notification.title,
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                title: Text(
+                  notification.title,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
                 subtitle: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(notification.subtitle),
-                    Text(notification.time,
-                        style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                    Text(
+                      notification.time,
+                      style: const TextStyle(fontSize: 12, color: Colors.grey),
+                    ),
                   ],
                 ),
               );
@@ -361,6 +554,21 @@ class HomeContent extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  String _formatSummaryTime(DateTime? timestamp) {
+    if (timestamp == null) return '--';
+    final now = DateTime.now();
+    final difference = now.difference(timestamp);
+
+    if (difference.inMinutes < 60) {
+      return '${difference.inMinutes} phút trước';
+    } else if (difference.inHours < 24) {
+      return '${difference.inHours} giờ trước';
+    } else if (difference.inDays < 7) {
+      return '${difference.inDays} ngày trước';
+    }
+    return '${timestamp.day}/${timestamp.month}';
   }
 
   String _getTimeAgo(DateTime timestamp) {
@@ -381,6 +589,16 @@ class HomeContent extends StatelessWidget {
       return '${(difference.inDays / 7).floor()} tuần trước';
     }
   }
+
+  void _showMessage(String message, bool isError) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? Colors.red : Colors.green,
+      ),
+    );
+  }
 }
 
 class QuickAddSheet extends StatelessWidget {
@@ -398,10 +616,7 @@ class QuickAddSheet extends StatelessWidget {
         children: [
           const Text(
             'Ghi nhận nhanh',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-            ),
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 20),
           _QuickAddTile(
@@ -432,12 +647,35 @@ class QuickAddSheet extends StatelessWidget {
 }
 
 class RecentActivityList extends StatelessWidget {
-  const RecentActivityList({super.key, required this.records});
+  const RecentActivityList({
+    super.key,
+    required this.records,
+    required this.isLoading,
+  });
 
   final List<HealthRecord> records;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
+    if (isLoading) {
+      return Container(
+        padding: const EdgeInsets.all(32),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.grey.withOpacity(0.1),
+              blurRadius: 5,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
     final sorted = List<HealthRecord>.from(records)
       ..sort((a, b) => b.recordDate.compareTo(a.recordDate));
     final recentRecords = sorted.take(3).toList();
@@ -463,10 +701,7 @@ class RecentActivityList extends StatelessWidget {
               const SizedBox(height: 12),
               Text(
                 'Chưa có hoạt động nào',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Colors.grey[600],
-                ),
+                style: TextStyle(fontSize: 14, color: Colors.grey[600]),
               ),
             ],
           ),
@@ -572,10 +807,7 @@ class HealthStatItem extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           label,
-          style: const TextStyle(
-            color: Colors.white70,
-            fontSize: 12,
-          ),
+          style: const TextStyle(color: Colors.white70, fontSize: 12),
         ),
       ],
     );
@@ -606,7 +838,7 @@ class FeatureCard extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
       child: Container(
-        height: isWide ? 100 : 150,
+        height: isWide ? 110 : 170,
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
@@ -682,10 +914,7 @@ class FeatureCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       subtitle,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.grey[600],
-                      ),
+                      style: TextStyle(fontSize: 13, color: Colors.grey[600]),
                     ),
                   ],
                 ),
@@ -752,21 +981,12 @@ class ActivityItem extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   subtitle,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.grey[600],
-                  ),
+                  style: TextStyle(fontSize: 13, color: Colors.grey[600]),
                 ),
               ],
             ),
           ),
-          Text(
-            time,
-            style: TextStyle(
-              fontSize: 12,
-              color: Colors.grey[500],
-            ),
-          ),
+          Text(time, style: TextStyle(fontSize: 12, color: Colors.grey[500])),
         ],
       ),
     );

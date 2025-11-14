@@ -96,10 +96,7 @@ class RoleFilterSection extends StatelessWidget {
 }
 
 class SearchResultsHeader extends StatelessWidget {
-  const SearchResultsHeader({
-    super.key,
-    required this.count,
-  });
+  const SearchResultsHeader({super.key, required this.count});
 
   final int count;
 
@@ -141,10 +138,7 @@ class SearchResultsHeader extends StatelessWidget {
 }
 
 class SearchEmptyState extends StatelessWidget {
-  const SearchEmptyState({
-    super.key,
-    required this.hasQuery,
-  });
+  const SearchEmptyState({super.key, required this.hasQuery});
 
   final bool hasQuery;
 
@@ -154,8 +148,9 @@ class SearchEmptyState extends StatelessWidget {
     final message = hasQuery
         ? 'Không tìm thấy hồ sơ nào'
         : 'Nhập tên hoặc tuổi để tìm kiếm';
-    final subMessage =
-        hasQuery ? 'Thử từ khóa khác hoặc thay đổi bộ lọc' : null;
+    final subMessage = hasQuery
+        ? 'Thử từ khóa khác hoặc thay đổi bộ lọc'
+        : null;
 
     return Center(
       child: Column(
@@ -165,19 +160,13 @@ class SearchEmptyState extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             message,
-            style: TextStyle(
-              fontSize: 16,
-              color: Colors.grey[600],
-            ),
+            style: TextStyle(fontSize: 16, color: Colors.grey[600]),
           ),
           if (subMessage != null) ...[
             const SizedBox(height: 8),
             Text(
               subMessage,
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.grey[500],
-              ),
+              style: TextStyle(fontSize: 14, color: Colors.grey[500]),
             ),
           ],
         ],
@@ -228,7 +217,9 @@ class ProfileResultCard extends StatelessWidget {
                 : null,
             child: profile.avatar == null
                 ? Text(
-                    profile.name.isNotEmpty ? profile.name[0].toUpperCase() : '?',
+                    profile.name.isNotEmpty
+                        ? profile.name[0].toUpperCase()
+                        : '?',
                     style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
@@ -270,10 +261,7 @@ class ProfileResultCard extends StatelessWidget {
               const SizedBox(width: 4),
               Text(
                 '${profile.age} tuổi',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Colors.grey[600],
-                ),
+                style: TextStyle(fontSize: 13, color: Colors.grey[600]),
               ),
               const SizedBox(width: 8),
               Icon(
@@ -284,7 +272,11 @@ class ProfileResultCard extends StatelessWidget {
             ],
           ),
         ),
-        trailing: Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey[400]),
+        trailing: Icon(
+          Icons.arrow_forward_ios,
+          size: 16,
+          color: Colors.grey[400],
+        ),
         onTap: onTap,
       ),
     );
@@ -426,13 +418,7 @@ class ProfileDetailSheetContent extends StatelessWidget {
         children: [
           Icon(icon, size: 20, color: Colors.grey[600]),
           const SizedBox(width: 12),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 15,
-              color: Colors.grey[600],
-            ),
-          ),
+          Text(label, style: TextStyle(fontSize: 15, color: Colors.grey[600])),
           const Spacer(),
           Text(
             value,

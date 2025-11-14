@@ -1,24 +1,13 @@
 import 'package:ui_healthapp/features/health/data/health_record_storage.dart';
 
 enum AlertLevel {
-  danger,   // Nguy hiểm (đỏ)
-  warning,  // Cảnh báo (vàng)
-  normal,   // Bình thường (xanh)
+  danger, // Nguy hiểm (đỏ)
+  warning, // Cảnh báo (vàng)
+  normal, // Bình thường (xanh)
 }
 
 class HealthAlert {
-  final String id;
-  final String profileId;
-  final String profileName;
-  final HealthRecordType type;
-  final AlertLevel level;
-  final String message;
-  final String recommendation;
-  final double? value;
-  final DateTime timestamp;
-  final bool isRead;
-
-  HealthAlert({
+  const HealthAlert({
     required this.id,
     required this.profileId,
     required this.profileName,
@@ -27,9 +16,49 @@ class HealthAlert {
     required this.message,
     required this.recommendation,
     this.value,
+    this.systolic,
+    this.diastolic,
+    this.heartRateValue,
     required this.timestamp,
     this.isRead = false,
   });
+
+  factory HealthAlert.fromJson(Map<String, dynamic> json) {
+    final metricType = HealthRecordTypeX.fromApiValue(
+      json['metric_type'] as String,
+    );
+    return HealthAlert(
+      id: json['id'].toString(),
+      profileId: json['profile_id'] as String,
+      profileName: json['profile_name'] as String,
+      type: metricType,
+      level: _alertLevelFromString(json['level'] as String?),
+      message: json['message'] as String? ?? '',
+      recommendation: json['recommendation'] as String? ?? '',
+      value: (json['value'] as num?)?.toDouble(),
+      systolic: json['systolic'] as int?,
+      diastolic: json['diastolic'] as int?,
+      heartRateValue: json['heart_rate'] as int?,
+      timestamp: DateTime.tryParse(json['recorded_at'] as String? ?? '')
+              ?.toLocal() ??
+          DateTime.now(),
+      isRead: json['is_read'] as bool? ?? false,
+    );
+  }
+
+  final String id;
+  final String profileId;
+  final String profileName;
+  final HealthRecordType type;
+  final AlertLevel level;
+  final String message;
+  final String recommendation;
+  final double? value;
+  final int? systolic;
+  final int? diastolic;
+  final int? heartRateValue;
+  final DateTime timestamp;
+  final bool isRead;
 
   String get typeLabel {
     switch (type) {
@@ -44,17 +73,18 @@ class HealthAlert {
 }
 
 class AlertGenerator {
-  static List<HealthAlert> generateAlertsFromRecords(List<HealthRecord> records) {
-    List<HealthAlert> alerts = [];
+  static List<HealthAlert> generateAlertsFromRecords(
+    List<HealthRecord> records,
+  ) {
+    final alerts = <HealthAlert>[];
 
-    for (var record in records) {
-      HealthAlert? alert = _checkRecord(record);
+    for (final record in records) {
+      final alert = _checkRecord(record);
       if (alert != null) {
         alerts.add(alert);
       }
     }
 
-    // Sắp xếp theo mức độ nguy hiểm và thời gian
     alerts.sort((a, b) {
       if (a.level != b.level) {
         return a.level.index.compareTo(b.level.index);
@@ -77,7 +107,7 @@ class AlertGenerator {
   }
 
   static HealthAlert? _checkBMI(HealthRecord record) {
-    double? bmi = record.bmi;
+    final bmi = record.bmi;
     if (bmi == null) return null;
 
     if (bmi < 16) {
@@ -88,7 +118,8 @@ class AlertGenerator {
         type: HealthRecordType.bmi,
         level: AlertLevel.danger,
         message: 'BMI quá thấp: ${bmi.toStringAsFixed(1)}',
-        recommendation: 'Cần gặp bác sĩ ngay. Có nguy cơ suy dinh dưỡng nghiêm trọng.',
+        recommendation:
+            'Cần gặp bác sĩ ngay. Có nguy cơ suy dinh dưỡng nghiêm trọng.',
         value: bmi,
         timestamp: record.recordDate,
       );
@@ -100,7 +131,8 @@ class AlertGenerator {
         type: HealthRecordType.bmi,
         level: AlertLevel.warning,
         message: 'BMI thấp: ${bmi.toStringAsFixed(1)}',
-        recommendation: 'Cần tăng cường dinh dưỡng. Tham khảo chế độ ăn với chuyên gia.',
+        recommendation:
+            'Cần tăng cường dinh dưỡng. Tham khảo chế độ ăn với chuyên gia.',
         value: bmi,
         timestamp: record.recordDate,
       );
@@ -134,9 +166,9 @@ class AlertGenerator {
   }
 
   static HealthAlert? _checkBloodPressure(HealthRecord record) {
-    int? systolic = record.systolic;
-    int? diastolic = record.diastolic;
-    
+    final systolic = record.systolic;
+    final diastolic = record.diastolic;
+
     if (systolic == null || diastolic == null) return null;
 
     if (systolic >= 180 || diastolic >= 120) {
@@ -148,6 +180,8 @@ class AlertGenerator {
         level: AlertLevel.danger,
         message: 'Huyết áp rất cao: $systolic/$diastolic mmHg',
         recommendation: 'CẤP CỨU! Cần đến bệnh viện ngay lập tức.',
+        systolic: systolic,
+        diastolic: diastolic,
         timestamp: record.recordDate,
       );
     } else if (systolic >= 140 || diastolic >= 90) {
@@ -159,6 +193,8 @@ class AlertGenerator {
         level: AlertLevel.warning,
         message: 'Huyết áp cao: $systolic/$diastolic mmHg',
         recommendation: 'Cần theo dõi và gặp bác sĩ. Giảm muối trong ăn uống.',
+        systolic: systolic,
+        diastolic: diastolic,
         timestamp: record.recordDate,
       );
     } else if (systolic < 90 || diastolic < 60) {
@@ -169,7 +205,10 @@ class AlertGenerator {
         type: HealthRecordType.bloodPressure,
         level: AlertLevel.warning,
         message: 'Huyết áp thấp: $systolic/$diastolic mmHg',
-        recommendation: 'Cần theo dõi. Uống đủ nước và tránh đứng dậy đột ngột.',
+        recommendation:
+            'Cần theo dõi. Uống đủ nước và tránh đứng dậy đột ngột.',
+        systolic: systolic,
+        diastolic: diastolic,
         timestamp: record.recordDate,
       );
     }
@@ -178,7 +217,7 @@ class AlertGenerator {
   }
 
   static HealthAlert? _checkHeartRate(HealthRecord record) {
-    int? heartRate = record.heartRate;
+    final heartRate = record.heartRate;
     if (heartRate == null) return null;
 
     if (heartRate < 50) {
@@ -191,6 +230,7 @@ class AlertGenerator {
         message: 'Nhịp tim rất chậm: $heartRate bpm',
         recommendation: 'Cần gặp bác sĩ ngay. Có thể là rối loạn nhịp tim.',
         value: heartRate.toDouble(),
+        heartRateValue: heartRate,
         timestamp: record.recordDate,
       );
     } else if (heartRate < 60) {
@@ -203,6 +243,7 @@ class AlertGenerator {
         message: 'Nhịp tim chậm: $heartRate bpm',
         recommendation: 'Theo dõi tiếp. Nếu có triệu chứng khác, gặp bác sĩ.',
         value: heartRate.toDouble(),
+        heartRateValue: heartRate,
         timestamp: record.recordDate,
       );
     } else if (heartRate > 120) {
@@ -213,8 +254,10 @@ class AlertGenerator {
         type: HealthRecordType.heartRate,
         level: AlertLevel.danger,
         message: 'Nhịp tim rất nhanh: $heartRate bpm',
-        recommendation: 'Cần nghỉ ngơi và gặp bác sĩ. Có thể do stress hoặc vấn đề tim mạch.',
+        recommendation:
+            'Cần nghỉ ngơi và gặp bác sĩ. Có thể do stress hoặc vấn đề tim mạch.',
         value: heartRate.toDouble(),
+        heartRateValue: heartRate,
         timestamp: record.recordDate,
       );
     } else if (heartRate > 100) {
@@ -227,10 +270,23 @@ class AlertGenerator {
         message: 'Nhịp tim hơi nhanh: $heartRate bpm',
         recommendation: 'Cần nghỉ ngơi và giảm stress. Theo dõi tiếp.',
         value: heartRate.toDouble(),
+        heartRateValue: heartRate,
         timestamp: record.recordDate,
       );
     }
 
     return null;
+  }
+}
+
+AlertLevel _alertLevelFromString(String? raw) {
+  switch (raw) {
+    case 'danger':
+      return AlertLevel.danger;
+    case 'normal':
+      return AlertLevel.normal;
+    case 'warning':
+    default:
+      return AlertLevel.warning;
   }
 }

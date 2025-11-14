@@ -10,10 +10,7 @@ class HealthcareApp extends StatelessWidget {
     return MaterialApp(
       title: 'Healthcare',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        primarySwatch: Colors.blue,
-        fontFamily: 'Roboto',
-      ),
+      theme: ThemeData(primarySwatch: Colors.blue, fontFamily: 'Roboto'),
       initialRoute: AppRouter.initialRoute,
       routes: AppRouter.routes,
       onGenerateRoute: AppRouter.onGenerateRoute,

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'package:ui_healthapp/core/network/api_exception.dart';
 import 'package:ui_healthapp/core/router/app_routes.dart';
+import 'package:ui_healthapp/features/auth/auth_dependencies.dart';
+import 'package:ui_healthapp/features/auth/domain/usecases/sign_up_usecase.dart';
 import 'package:ui_healthapp/features/auth/presentation/widgets/sign_up_widgets.dart';
 
 class SignUpScreen extends StatefulWidget {
@@ -18,6 +21,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
   bool _isPasswordVisible = false;
   bool _acceptTerms = false;
   bool _isLoading = false;
+  late final SignUpUseCase _signUpUseCase;
+
+  @override
+  void initState() {
+    super.initState();
+    _signUpUseCase = SignUpUseCase(AuthDependencies.buildRepository());
+  }
 
   @override
   void dispose() {
@@ -29,14 +39,23 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   Future<void> _handleSignUp() async {
     if (_formKey.currentState!.validate() && _acceptTerms) {
+      FocusScope.of(context).unfocus();
       setState(() {
         _isLoading = true;
       });
 
-      // Giả lập đăng ký
-      await Future.delayed(const Duration(seconds: 2));
+      try {
+        final fullName = _nameController.text.trim();
+        await _signUpUseCase(
+          SignUpParams(
+            email: _emailController.text.trim(),
+            password: _passwordController.text,
+            fullName: fullName.isEmpty ? null : fullName,
+          ),
+        );
 
-      if (mounted) {
+        if (!mounted) return;
+
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Đăng ký thành công! Vui lòng đăng nhập.'),
@@ -44,11 +63,17 @@ class _SignUpScreenState extends State<SignUpScreen> {
           ),
         );
         Navigator.pushReplacementNamed(context, AppRoutes.signIn);
+      } on ApiException catch (error) {
+        _showError(error.message);
+      } catch (_) {
+        _showError('Đăng ký thất bại, vui lòng thử lại.');
+      } finally {
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+          });
+        }
       }
-
-      setState(() {
-        _isLoading = false;
-      });
     } else if (!_acceptTerms) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -117,7 +142,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                           width: double.infinity,
                           height: 50,
                           child: ElevatedButton(
-                            onPressed: _isLoading ? null : _handleSignUp,
+                            onPressed: _isLoading
+                                ? null
+                                : () => _handleSignUp(),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF4A90E2),
                               shape: RoundedRectangleBorder(
@@ -125,7 +152,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                               ),
                             ),
                             child: _isLoading
-                                ? const CircularProgressIndicator(color: Colors.white)
+                                ? const CircularProgressIndicator(
+                                    color: Colors.white,
+                                  )
                                 : const Text(
                                     'Sign Up',
                                     style: TextStyle(
@@ -141,15 +170,23 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   ),
                 ),
                 SignInRedirect(
-                  onTap: () => Navigator.pushReplacementNamed(
-                    context,
-                    AppRoutes.signIn,
-                  ),
+                  onTap: () =>
+                      Navigator.pushReplacementNamed(context, AppRoutes.signIn),
                 ),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  void _showError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red,
       ),
     );
   }

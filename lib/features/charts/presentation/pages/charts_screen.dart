@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:ui_healthapp/core/network/api_exception.dart';
+
 import '../../../profile/data/profile_storage.dart';
 import '../../../health/data/health_record_storage.dart';
 import '../widgets/charts_widgets.dart';
@@ -14,16 +16,31 @@ class ChartsScreen extends StatefulWidget {
 class _ChartsScreenState extends State<ChartsScreen> {
   ProfileData? _selectedProfile;
   String _selectedPeriod = '7 ngày';
-  
+  late final HealthRecordStorage _storage;
+
   final List<String> _periods = ['7 ngày', '30 ngày', '3 tháng'];
 
   @override
   void initState() {
     super.initState();
-    
+    _storage = HealthRecordStorage();
+    _storage.addListener(_handleStorageChanged);
+
     List<ProfileData> profiles = ProfileStorage().getAllProfiles();
     if (profiles.isNotEmpty) {
       _selectedProfile = profiles.first;
+    }
+  }
+
+  @override
+  void dispose() {
+    _storage.removeListener(_handleStorageChanged);
+    super.dispose();
+  }
+
+  void _handleStorageChanged() {
+    if (mounted) {
+      setState(() {});
     }
   }
 
@@ -40,6 +57,12 @@ class _ChartsScreenState extends State<ChartsScreen> {
           'Biểu đồ theo dõi',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: _refreshRecords,
+          ),
+        ],
         centerTitle: true,
         elevation: 0,
       ),
@@ -76,25 +99,28 @@ class _ChartsScreenState extends State<ChartsScreen> {
   // PHẦN MỚI: Hiển thị tất cả biểu đồ trong 1 màn hình có thể scroll
   Widget _buildAllChartsScrollable() {
     // Lấy dữ liệu cho cả 3 loại
-    List<HealthRecord> bmiRecords = HealthRecordStorage()
-        .getRecordsByProfileAndType(
-            _selectedProfile!.id, HealthRecordType.bmi)
+    List<HealthRecord> bmiRecords = _storage
+        .getRecordsByProfileAndType(_selectedProfile!.id, HealthRecordType.bmi)
         .take(10)
         .toList()
         .reversed
         .toList();
 
-    List<HealthRecord> bpRecords = HealthRecordStorage()
+    List<HealthRecord> bpRecords = _storage
         .getRecordsByProfileAndType(
-            _selectedProfile!.id, HealthRecordType.bloodPressure)
+          _selectedProfile!.id,
+          HealthRecordType.bloodPressure,
+        )
         .take(10)
         .toList()
         .reversed
         .toList();
 
-    List<HealthRecord> hrRecords = HealthRecordStorage()
+    List<HealthRecord> hrRecords = _storage
         .getRecordsByProfileAndType(
-            _selectedProfile!.id, HealthRecordType.heartRate)
+          _selectedProfile!.id,
+          HealthRecordType.heartRate,
+        )
         .take(10)
         .toList()
         .reversed
@@ -106,7 +132,11 @@ class _ChartsScreenState extends State<ChartsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // 1. BMI Chart
-          _buildSectionTitle('BMI (Chỉ số khối cơ thể)', Icons.scale, Colors.blue),
+          _buildSectionTitle(
+            'BMI (Chỉ số khối cơ thể)',
+            Icons.scale,
+            Colors.blue,
+          ),
           const SizedBox(height: 12),
           bmiRecords.isEmpty
               ? _buildNoDataCard('BMI')
@@ -136,8 +166,12 @@ class _ChartsScreenState extends State<ChartsScreen> {
                     _buildChartCard(
                       'Xu hướng huyết áp',
                       _buildDualLineChart(
-                        bpRecords.map((r) => (r.systolic ?? 0).toDouble()).toList(),
-                        bpRecords.map((r) => (r.diastolic ?? 0).toDouble()).toList(),
+                        bpRecords
+                            .map((r) => (r.systolic ?? 0).toDouble())
+                            .toList(),
+                        bpRecords
+                            .map((r) => (r.diastolic ?? 0).toDouble())
+                            .toList(),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -157,7 +191,9 @@ class _ChartsScreenState extends State<ChartsScreen> {
                     _buildChartCard(
                       'Xu hướng nhịp tim',
                       _buildLineChart(
-                        hrRecords.map((r) => (r.heartRate ?? 0).toDouble()).toList(),
+                        hrRecords
+                            .map((r) => (r.heartRate ?? 0).toDouble())
+                            .toList(),
                         Colors.pink,
                       ),
                     ),
@@ -254,10 +290,7 @@ class _ChartsScreenState extends State<ChartsScreen> {
             ),
           ),
           const SizedBox(height: 20),
-          SizedBox(
-            height: 200,
-            child: chart,
-          ),
+          SizedBox(height: 200, child: chart),
         ],
       ),
     );
@@ -273,10 +306,7 @@ class _ChartsScreenState extends State<ChartsScreen> {
           drawVerticalLine: false,
           horizontalInterval: 5,
           getDrawingHorizontalLine: (value) {
-            return FlLine(
-              color: Colors.grey[300],
-              strokeWidth: 1,
-            );
+            return FlLine(color: Colors.grey[300], strokeWidth: 1);
           },
         ),
         titlesData: FlTitlesData(
@@ -453,10 +483,7 @@ class _ChartsScreenState extends State<ChartsScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            style: TextStyle(fontSize: 14, color: Colors.grey[600]),
-          ),
+          Text(label, style: TextStyle(fontSize: 14, color: Colors.grey[600])),
           Text(
             value,
             style: const TextStyle(
@@ -499,5 +526,22 @@ class _ChartsScreenState extends State<ChartsScreen> {
     } else {
       return '➡️ Ổn định';
     }
+  }
+
+  Future<void> _refreshRecords() async {
+    try {
+      await _storage.refresh();
+    } on ApiException catch (error) {
+      _showMessage(error.message);
+    } catch (_) {
+      _showMessage('Không thể làm mới biểu đồ.');
+    }
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.red),
+    );
   }
 }

@@ -36,10 +36,7 @@ class SplashView extends StatelessWidget {
             const SizedBox(height: 8),
             const Text(
               'Medical app',
-              style: TextStyle(
-                fontSize: 16,
-                color: Color(0xFF7F8C8D),
-              ),
+              style: TextStyle(fontSize: 16, color: Color(0xFF7F8C8D)),
             ),
             const SizedBox(height: 40),
             const CircularProgressIndicator(

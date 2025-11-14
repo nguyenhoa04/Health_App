@@ -27,9 +27,7 @@ class SignUpFormSection extends StatelessWidget {
           decoration: InputDecoration(
             labelText: 'Enter your name',
             prefixIcon: const Icon(Icons.person_outline),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: const BorderSide(color: Color(0xFF4A90E2)),
@@ -52,9 +50,7 @@ class SignUpFormSection extends StatelessWidget {
           decoration: InputDecoration(
             labelText: 'Enter your email',
             prefixIcon: const Icon(Icons.email_outlined),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: const BorderSide(color: Color(0xFF4A90E2)),
@@ -83,9 +79,7 @@ class SignUpFormSection extends StatelessWidget {
               ),
               onPressed: onTogglePasswordVisibility,
             ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: const BorderSide(color: Color(0xFF4A90E2)),
@@ -158,10 +152,7 @@ class TermsCheckboxRow extends StatelessWidget {
 }
 
 class SignInRedirect extends StatelessWidget {
-  const SignInRedirect({
-    super.key,
-    required this.onTap,
-  });
+  const SignInRedirect({super.key, required this.onTap});
 
   final VoidCallback onTap;
 

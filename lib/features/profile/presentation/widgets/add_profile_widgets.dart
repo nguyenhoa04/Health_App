@@ -23,11 +23,7 @@ class ProfileImagePicker extends StatelessWidget {
           backgroundColor: const Color(0xFF4A90E2).withOpacity(0.1),
           backgroundImage: image != null ? FileImage(image!) : null,
           child: image == null
-              ? const Icon(
-                  Icons.camera_alt,
-                  size: 40,
-                  color: Color(0xFF4A90E2),
-                )
+              ? const Icon(Icons.camera_alt, size: 40, color: Color(0xFF4A90E2))
               : null,
         ),
         const SizedBox(height: 12),
@@ -79,10 +75,10 @@ class GenderRoleSelectors extends StatelessWidget {
             value: selectedGender,
             decoration: _dropdownDecoration('Giới tính'),
             items: genderOptions
-                .map((gender) => DropdownMenuItem(
-                      value: gender,
-                      child: Text(gender),
-                    ))
+                .map(
+                  (gender) =>
+                      DropdownMenuItem(value: gender, child: Text(gender)),
+                )
                 .toList(),
             onChanged: onGenderChanged,
           ),
@@ -93,10 +89,7 @@ class GenderRoleSelectors extends StatelessWidget {
             value: selectedRole,
             decoration: _dropdownDecoration('Vai trò'),
             items: roleOptions
-                .map((role) => DropdownMenuItem(
-                      value: role,
-                      child: Text(role),
-                    ))
+                .map((role) => DropdownMenuItem(value: role, child: Text(role)))
                 .toList(),
             onChanged: onRoleChanged,
           ),
@@ -108,9 +101,7 @@ class GenderRoleSelectors extends StatelessWidget {
   InputDecoration _dropdownDecoration(String label) {
     return InputDecoration(
       labelText: label,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
     );
   }

@@ -18,13 +18,13 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
   final _dobController = TextEditingController();
   final _heightController = TextEditingController();
   final _weightController = TextEditingController();
-  
+
   File? _profileImage;
   final ImagePicker _picker = ImagePicker();
-  
+
   String? _selectedGender;
   String? _selectedRole;
-  
+
   final List<String> _genderOptions = ['Nam', 'Nữ', 'Khác'];
   final List<String> _roleOptions = [
     'Bố',
@@ -34,7 +34,7 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
     'Ông',
     'Bà',
     'Anh/Chị',
-    'Khác'
+    'Khác',
   ];
 
   // ✅ THÊM MAP RÀNG BUỘC GIỚI TÍNH - VAI TRÒ
@@ -73,9 +73,9 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Lỗi khi chọn ảnh: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Lỗi khi chọn ảnh: $e')));
       }
     }
   }
@@ -94,10 +94,7 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
             children: [
               const Text(
                 'Chọn ảnh từ',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 20),
               ListTile(
@@ -159,18 +156,18 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
 
   int? _calculateAge() {
     if (_dobController.text.isEmpty) return null;
-    
+
     try {
       DateFormat format = DateFormat('dd/MM/yyyy');
       DateTime birthDate = format.parse(_dobController.text);
       DateTime today = DateTime.now();
       int age = today.year - birthDate.year;
-      
+
       if (today.month < birthDate.month ||
           (today.month == birthDate.month && today.day < birthDate.day)) {
         age--;
       }
-      
+
       return age;
     } catch (e) {
       return null;
@@ -181,7 +178,7 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
     if (_selectedRole == null || _selectedGender == null) {
       return true; // Chưa chọn gì thì không báo lỗi
     }
-    
+
     List<String> validGenders = _roleGenderMap[_selectedRole] ?? [];
     return validGenders.contains(_selectedGender);
   }
@@ -232,24 +229,24 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
         gender: _selectedGender!,
         role: _selectedRole!,
         avatar: _profileImage,
-        height: _heightController.text.isNotEmpty 
-            ? double.tryParse(_heightController.text) 
+        height: _heightController.text.isNotEmpty
+            ? double.tryParse(_heightController.text)
             : null,
-        weight: _weightController.text.isNotEmpty 
-            ? double.tryParse(_weightController.text) 
+        weight: _weightController.text.isNotEmpty
+            ? double.tryParse(_weightController.text)
             : null,
         createdAt: DateTime.now(),
       );
 
       ProfileStorage().addProfile(newProfile);
-      
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Đã lưu thông tin thành công!'),
           backgroundColor: Colors.green,
         ),
       );
-      
+
       Navigator.pop(context, true);
     }
   }
@@ -257,7 +254,7 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
   @override
   Widget build(BuildContext context) {
     int? age = _calculateAge();
-    
+
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
       appBar: AppBar(
@@ -296,10 +293,7 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
                       const SizedBox(height: 12),
                       const Text(
                         'Chọn ảnh đại diện (tùy chọn)',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                        ),
+                        style: TextStyle(color: Colors.white, fontSize: 16),
                       ),
                     ],
                   ),
@@ -452,7 +446,9 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
                             validator: (value) {
                               if (value != null && value.isNotEmpty) {
                                 final height = double.tryParse(value);
-                                if (height == null || height < 50 || height > 250) {
+                                if (height == null ||
+                                    height < 50 ||
+                                    height > 250) {
                                   return 'Chiều cao không hợp lệ';
                                 }
                               }
@@ -471,7 +467,9 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
                             validator: (value) {
                               if (value != null && value.isNotEmpty) {
                                 final weight = double.tryParse(value);
-                                if (weight == null || weight < 10 || weight > 300) {
+                                if (weight == null ||
+                                    weight < 10 ||
+                                    weight > 300) {
                                   return 'Cân nặng không hợp lệ';
                                 }
                               }
@@ -580,5 +578,4 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
       ),
     );
   }
-
 }

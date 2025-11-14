@@ -32,9 +32,7 @@ class SignInFormSection extends StatelessWidget {
           decoration: InputDecoration(
             labelText: 'Enter your email',
             prefixIcon: const Icon(Icons.person_outline),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: const BorderSide(color: Color(0xFF4A90E2)),
@@ -63,9 +61,7 @@ class SignInFormSection extends StatelessWidget {
               ),
               onPressed: onTogglePasswordVisibility,
             ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: const BorderSide(color: Color(0xFF4A90E2)),
@@ -161,10 +157,7 @@ class SignInSocialButtons extends StatelessWidget {
           label: 'Sign in with Apple',
           textColor: Colors.black87,
           onPressed: onAppleTap,
-          fallbackIcon: const Icon(
-            Icons.apple,
-            color: Colors.black,
-          ),
+          fallbackIcon: const Icon(Icons.apple, color: Colors.black),
         ),
         const SizedBox(height: 16),
         SizedBox(
@@ -175,10 +168,7 @@ class SignInSocialButtons extends StatelessWidget {
             icon: const Icon(Icons.facebook, color: Color(0xFF1877F2)),
             label: const Text(
               'Sign in with Facebook',
-              style: TextStyle(
-                fontSize: 16,
-                color: Colors.black87,
-              ),
+              style: TextStyle(fontSize: 16, color: Colors.black87),
             ),
             style: OutlinedButton.styleFrom(
               shape: RoundedRectangleBorder(
@@ -193,10 +183,7 @@ class SignInSocialButtons extends StatelessWidget {
 }
 
 class SignUpPrompt extends StatelessWidget {
-  const SignUpPrompt({
-    super.key,
-    required this.onTap,
-  });
+  const SignUpPrompt({super.key, required this.onTap});
 
   final VoidCallback onTap;
 
@@ -217,42 +204,6 @@ class SignUpPrompt extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class DemoAccountInfoBox extends StatelessWidget {
-  const DemoAccountInfoBox({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFE8F4FD),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFF4A90E2).withOpacity(0.3)),
-      ),
-      child: const Column(
-        children: [
-          Text(
-            '🔑 DEMO ACCOUNT',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF4A90E2),
-            ),
-          ),
-          SizedBox(height: 4),
-          Text(
-            'Email: hung123@gmail.com',
-            style: TextStyle(fontSize: 14),
-          ),
-          Text(
-            'Password: 123456',
-            style: TextStyle(fontSize: 14),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -288,13 +239,7 @@ class _SocialButton extends StatelessWidget {
                 const Icon(Icons.g_mobiledata, color: Colors.red);
           },
         ),
-        label: Text(
-          label,
-          style: TextStyle(
-            fontSize: 16,
-            color: textColor,
-          ),
-        ),
+        label: Text(label, style: TextStyle(fontSize: 16, color: textColor)),
         style: OutlinedButton.styleFrom(
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(25),

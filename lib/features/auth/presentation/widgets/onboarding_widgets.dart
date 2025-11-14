@@ -54,10 +54,7 @@ class OnboardingContent extends StatelessWidget {
               const SizedBox(height: 8),
               const Text(
                 'Login to stay healthy and fit',
-                style: TextStyle(
-                  fontSize: 16,
-                  color: Color(0xFF7F8C8D),
-                ),
+                style: TextStyle(fontSize: 16, color: Color(0xFF7F8C8D)),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 48),

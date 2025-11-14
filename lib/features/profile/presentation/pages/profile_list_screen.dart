@@ -12,7 +12,6 @@ class ProfileListScreen extends StatefulWidget {
 }
 
 class _ProfileListScreenState extends State<ProfileListScreen> {
-  
   void _refreshData() {
     setState(() {});
   }
@@ -34,13 +33,11 @@ class _ProfileListScreenState extends State<ProfileListScreen> {
         elevation: 0,
         actions: [
           IconButton(
-            icon: const Icon(Icons.search),  // ← THÊM NÚT TÌM KIẾM
+            icon: const Icon(Icons.search), // ← THÊM NÚT TÌM KIẾM
             onPressed: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (context) => const SearchScreen(),
-                ),
+                MaterialPageRoute(builder: (context) => const SearchScreen()),
               );
             },
           ),
@@ -69,10 +66,7 @@ class _ProfileListScreenState extends State<ProfileListScreen> {
                       ),
                       Text(
                         '${profiles.length} người',
-                        style: TextStyle(
-                          fontSize: 16,
-                          color: Colors.grey[600],
-                        ),
+                        style: TextStyle(fontSize: 16, color: Colors.grey[600]),
                       ),
                     ],
                   ),
@@ -96,11 +90,9 @@ class _ProfileListScreenState extends State<ProfileListScreen> {
         onPressed: () async {
           final result = await Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (context) => const AddProfileScreen(),
-            ),
+            MaterialPageRoute(builder: (context) => const AddProfileScreen()),
           );
-          
+
           if (result == true) {
             _refreshData();
           }
@@ -111,7 +103,6 @@ class _ProfileListScreenState extends State<ProfileListScreen> {
       ),
     );
   }
-
 
   void _showProfileDetail(ProfileData profile) {
     showModalBottomSheet(

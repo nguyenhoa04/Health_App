@@ -130,11 +130,7 @@ class AlertsEmptyState extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            Icons.check_circle_outline,
-            size: 80,
-            color: Colors.green[300],
-          ),
+          Icon(Icons.check_circle_outline, size: 80, color: Colors.green[300]),
           const SizedBox(height: 16),
           Text(
             'Không có cảnh báo nào',
@@ -147,10 +143,7 @@ class AlertsEmptyState extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             'Tất cả chỉ số đều trong giới hạn an toàn',
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.grey[500],
-            ),
+            style: TextStyle(fontSize: 14, color: Colors.grey[500]),
           ),
         ],
       ),
@@ -199,10 +192,7 @@ class AlertCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: levelColor.withOpacity(0.3),
-          width: 2,
-        ),
+        border: Border.all(color: levelColor.withOpacity(0.3), width: 2),
         boxShadow: [
           BoxShadow(
             color: Colors.grey.withOpacity(0.1),
@@ -249,10 +239,7 @@ class AlertCard extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         '${alert.typeLabel} • $timeAgo',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey[600],
-                        ),
+                        style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                       ),
                     ],
                   ),
@@ -420,10 +407,7 @@ class _SummaryItem extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           label,
-          style: const TextStyle(
-            color: Colors.white70,
-            fontSize: 13,
-          ),
+          style: const TextStyle(color: Colors.white70, fontSize: 13),
         ),
       ],
     );

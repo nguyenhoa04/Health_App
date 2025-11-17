@@ -4,6 +4,7 @@ import 'dart:async';
 import '../../../../core/network/api_client.dart';
 import '../../../health/data/health_api_client.dart';
 import '../../../health/data/health_metric.dart';
+import '../../../health/data/health_record_storage.dart';
 
 class HeartRateCard extends StatefulWidget {
   const HeartRateCard({super.key, required this.userId});
@@ -17,21 +18,18 @@ class HeartRateCard extends StatefulWidget {
 class _HeartRateCardState extends State<HeartRateCard> {
   final HealthApiClient _healthApiClient = HealthApiClient(apiClient: ApiClient());
   late Future<HealthMetric?> _latestHeartRateFuture;
-  Timer? _timer;
+  final HealthRecordStorage _healthRecordStorage = HealthRecordStorage();
 
   @override
   void initState() {
     super.initState();
     _fetchLatestHeartRate();
-    // Refresh data every 30 seconds to simulate real-time updates
-    _timer = Timer.periodic(const Duration(seconds: 30), (timer) {
-      _fetchLatestHeartRate();
-    });
+    _healthRecordStorage.addListener(_fetchLatestHeartRate);
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _healthRecordStorage.removeListener(_fetchLatestHeartRate);
     super.dispose();
   }
 

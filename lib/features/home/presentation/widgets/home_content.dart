@@ -18,6 +18,7 @@ import '../../../health/presentation/pages/add_health_record_screen.dart';
 import '../../../health/presentation/pages/health_metrics_screen.dart';
 import '../../../profile/data/profile_storage.dart';
 import '../../../profile/presentation/pages/profile_list_screen.dart';
+import 'package:ui_healthapp/features/home/presentation/widgets/heart_rate_card.dart';
 
 class HomeContent extends StatefulWidget {
   const HomeContent({super.key});
@@ -37,6 +38,7 @@ class _HomeContentState extends State<HomeContent> {
   String _greetingName = 'Gia đình';
   bool _isLoadingRecords = true;
   bool _isLoadingInsights = false;
+  int? _currentUserId; // Added for HeartRateCard
 
   @override
   void initState() {
@@ -61,6 +63,7 @@ class _HomeContentState extends State<HomeContent> {
       final user = await _getCachedUserUseCase();
       if (user != null) {
         await _storage.initialize(userId: user.id);
+        _currentUserId = user.id; // Set current user ID
       }
       if (!mounted) return;
       setState(() {
@@ -341,6 +344,13 @@ class _HomeContentState extends State<HomeContent> {
                   ],
                 ),
               ),
+              if (_currentUserId != null) ...[
+                const SizedBox(height: 24),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: HeartRateCard(userId: _currentUserId!),
+                ),
+              ],
               const SizedBox(height: 24),
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 24),

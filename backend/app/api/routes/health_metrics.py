@@ -62,7 +62,7 @@ def _build_metric_notification_message(event: str, metric: HealthMetricRead) -> 
     return None
 
 
-@router.get("/", response_model=list[HealthMetricRead])
+@router.get("", response_model=list[HealthMetricRead])
 def read_metrics(
     user_id: int | None = Query(default=None, description="Filter by user id"),
     profile_id: str | None = Query(default=None, description="Filter by profile id"),
@@ -79,7 +79,7 @@ def read_metrics(
     )
 
 
-@router.post("/", response_model=HealthMetricRead, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=HealthMetricRead, status_code=status.HTTP_201_CREATED)
 async def create_metric(metric_payload: dict[str, Any] = Body(...), db: Session = Depends(get_db)):
     metric_in = _parse_metric_payload(metric_payload)
     if not user_crud.get_user(db, metric_in.user_id):

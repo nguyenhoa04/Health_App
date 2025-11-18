@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:ui_healthapp/core/network/api_exception.dart';
+import 'package:ui_healthapp/features/auth/auth_dependencies.dart';
+import 'package:ui_healthapp/features/auth/domain/usecases/get_cached_user_usecase.dart';
 import '../../data/profile_storage.dart';
 import 'add_profile_screen.dart';
 import '../../../search/presentation/pages/search_screen.dart';
@@ -12,8 +15,73 @@ class ProfileListScreen extends StatefulWidget {
 }
 
 class _ProfileListScreenState extends State<ProfileListScreen> {
-  void _refreshData() {
-    setState(() {});
+  late final GetCachedUserUseCase _getCachedUserUseCase;
+  bool _isLoading = true;
+  int? _currentUserId;
+
+  @override
+  void initState() {
+    super.initState();
+    _getCachedUserUseCase = GetCachedUserUseCase(
+      AuthDependencies.buildRepository(),
+    );
+    ProfileStorage().addListener(_handleStorageChange);
+    _loadProfiles();
+  }
+
+  @override
+  void dispose() {
+    ProfileStorage().removeListener(_handleStorageChange);
+    super.dispose();
+  }
+
+  void _handleStorageChange() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _loadProfiles({bool forceRefresh = false}) async {
+    try {
+      final user = await _getCachedUserUseCase();
+      if (user == null) {
+        if (mounted) {
+          setState(() => _isLoading = false);
+        }
+        return;
+      }
+      _currentUserId = user.id;
+      await ProfileStorage().initialize(
+        userId: user.id,
+        forceRefresh: forceRefresh,
+      );
+    } on ApiException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error.message),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Không thể tải danh sách hồ sơ'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  Future<void> _refreshData() async {
+    await _loadProfiles(forceRefresh: true);
   }
 
   @override
@@ -43,9 +111,11 @@ class _ProfileListScreenState extends State<ProfileListScreen> {
           ),
         ],
       ),
-      body: profiles.isEmpty
-          ? const ProfileEmptyState()
-          : SingleChildScrollView(
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : profiles.isEmpty
+              ? const ProfileEmptyState()
+              : SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -87,16 +157,22 @@ class _ProfileListScreenState extends State<ProfileListScreen> {
               ),
             ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () async {
-          final result = await Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const AddProfileScreen()),
-          );
+        onPressed: _currentUserId == null
+            ? null
+            : () async {
+                final result = await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => AddProfileScreen(
+                      userId: _currentUserId!,
+                    ),
+                  ),
+                );
 
-          if (result == true) {
-            _refreshData();
-          }
-        },
+                if (result == true) {
+                  await _refreshData();
+                }
+              },
         backgroundColor: const Color(0xFF4A90E2),
         icon: const Icon(Icons.person_add),
         label: const Text('Thêm thành viên'),
@@ -133,16 +209,28 @@ class _ProfileListScreenState extends State<ProfileListScreen> {
             child: const Text('Hủy'),
           ),
           TextButton(
-            onPressed: () {
-              ProfileStorage().deleteProfile(profile.id);
-              Navigator.pop(context);
-              _refreshData();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Đã xóa hồ sơ'),
-                  backgroundColor: Colors.green,
-                ),
-              );
+            onPressed: () async {
+              try {
+                await ProfileStorage().deleteProfile(profile.id);
+                if (!mounted) return;
+                Navigator.pop(context);
+                await _refreshData();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Đã xóa hồ sơ'),
+                    backgroundColor: Colors.green,
+                  ),
+                );
+              } on ApiException catch (error) {
+                if (!mounted) return;
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(error.message),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+              }
             },
             child: const Text('Xóa', style: TextStyle(color: Colors.red)),
           ),

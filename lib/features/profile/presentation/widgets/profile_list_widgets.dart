@@ -215,7 +215,7 @@ class ProfileListCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
-                              profile.role,
+                              profile.role ?? 'Chưa chọn',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: roleColor,
@@ -245,7 +245,7 @@ class ProfileListCard extends StatelessWidget {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            profile.gender,
+                            profile.gender ?? 'Chưa chọn',
                             style: TextStyle(
                               fontSize: 13,
                               color: Colors.grey[600],
@@ -285,7 +285,7 @@ class ProfileListCard extends StatelessWidget {
     );
   }
 
-  static IconData _genderIcon(String gender) {
+  static IconData _genderIcon(String? gender) {
     switch (gender) {
       case 'Nam':
         return Icons.male;
@@ -296,7 +296,7 @@ class ProfileListCard extends StatelessWidget {
     }
   }
 
-  static Color _roleColor(String role) {
+  static Color _roleColor(String? role) {
     switch (role) {
       case 'Bố':
         return const Color(0xFF4A90E2);
@@ -407,7 +407,7 @@ class ProfileDetailSheet extends StatelessWidget {
               ),
               Center(
                 child: Text(
-                  '${profile.role} • ${profile.age} tuổi',
+                  '${profile.role ?? 'Chưa chọn'} • ${profile.age} tuổi',
                   style: TextStyle(fontSize: 16, color: Colors.grey[600]),
                 ),
               ),
@@ -417,9 +417,9 @@ class ProfileDetailSheet extends StatelessWidget {
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 16),
-              _DetailRow(label: 'Ngày sinh', value: profile.dateOfBirth),
-              _DetailRow(label: 'Giới tính', value: profile.gender),
-              _DetailRow(label: 'Vị trí', value: profile.role),
+              _DetailRow(label: 'Ngày sinh', value: profile.dateOfBirth ?? 'Chưa chọn'),
+              _DetailRow(label: 'Giới tính', value: profile.gender ?? 'Chưa chọn'),
+              _DetailRow(label: 'Vị trí', value: profile.role ?? 'Chưa chọn'),
               if (profile.height != null)
                 _DetailRow(label: 'Chiều cao', value: '${profile.height} cm'),
               if (profile.weight != null)

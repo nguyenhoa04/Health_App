@@ -27,6 +27,7 @@ class HealthMetricBase(BaseModel):
     systolic: int | None = None
     diastolic: int | None = None
     heart_rate: int | None = None
+    session_id: str | None = None
     notes: str | None = None
 
 
@@ -45,6 +46,7 @@ class HealthMetricUpdate(BaseModel):
     systolic: int | None = None
     diastolic: int | None = None
     heart_rate: int | None = None
+    session_id: str | None = None
     notes: str | None = None
 
 

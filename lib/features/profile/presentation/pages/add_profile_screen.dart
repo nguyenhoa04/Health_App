@@ -2,11 +2,14 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:ui_healthapp/core/network/api_exception.dart';
 import '../../data/profile_storage.dart';
 import '../widgets/add_profile_widgets.dart';
 
 class AddProfileScreen extends StatefulWidget {
-  const AddProfileScreen({super.key});
+  const AddProfileScreen({super.key, required this.userId});
+
+  final int userId;
 
   @override
   State<AddProfileScreen> createState() => _AddProfileScreenState();
@@ -24,6 +27,7 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
 
   String? _selectedGender;
   String? _selectedRole;
+  bool _isSaving = false;
 
   final List<String> _genderOptions = ['Nam', 'Nữ', 'Khác'];
   final List<String> _roleOptions = [
@@ -183,8 +187,9 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
     return validGenders.contains(_selectedGender);
   }
 
-  void _saveProfile() {
+  Future<void> _saveProfile() async {
     if (_formKey.currentState!.validate()) {
+      if (_isSaving) return;
       if (_selectedGender == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -238,16 +243,43 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
         createdAt: DateTime.now(),
       );
 
-      ProfileStorage().addProfile(newProfile);
+      await _saveToServer(newProfile);
+    }
+  }
 
+  Future<void> _saveToServer(ProfileData profile) async {
+    setState(() => _isSaving = true);
+    try {
+      await ProfileStorage().initialize(userId: widget.userId);
+      await ProfileStorage().addProfile(profile);
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Đã lưu thông tin thành công!'),
           backgroundColor: Colors.green,
         ),
       );
-
       Navigator.pop(context, true);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.message),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Không thể lưu hồ sơ lúc này'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
     }
   }
 

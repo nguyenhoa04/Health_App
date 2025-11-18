@@ -190,9 +190,23 @@ class HealthRecordStorage extends ChangeNotifier {
     }
   }
 
-  Future<void> refresh() async {
+  Future<void> refresh({String? profileId, bool replaceCache = true}) async {
     _ensureUser();
-    await _loadRemoteRecords();
+    await _loadRemoteRecords(
+      profileId: profileId,
+      replaceCache: replaceCache,
+    );
+  }
+
+  Future<List<HealthRecord>> fetchRecords({
+    String? profileId,
+    bool replaceCache = false,
+  }) async {
+    _ensureUser();
+    return _loadRemoteRecords(
+      profileId: profileId,
+      replaceCache: replaceCache,
+    );
   }
 
   Future<HealthRecord> addRecord(HealthRecord record) async {
@@ -265,22 +279,41 @@ class HealthRecordStorage extends ChangeNotifier {
     return records.isNotEmpty ? records.first : null;
   }
 
-  Future<void> _loadRemoteRecords() async {
+  Future<List<HealthRecord>> _loadRemoteRecords({
+    String? profileId,
+    bool replaceCache = true,
+  }) async {
     _ensureUser();
-    if (_isSyncing) return;
+    if (_isSyncing) return List<HealthRecord>.unmodifiable(_records);
     _isSyncing = true;
     try {
-      final response =
-          await _apiClient.get('${ApiEndpoints.metrics}?user_id=$_activeUserId')
-              as List<dynamic>;
+      final query = StringBuffer(
+        '${ApiEndpoints.metrics}?user_id=$_activeUserId',
+      );
+      if (profileId != null && profileId.isNotEmpty) {
+        query.write('&profile_id=$profileId');
+      }
+
+      final response = await _apiClient.get(query.toString()) as List<dynamic>;
       final parsed = response
           .map((item) => HealthRecord.fromJson(item as Map<String, dynamic>))
           .toList();
-      _records
-        ..clear()
-        ..addAll(parsed);
+
+      if (replaceCache) {
+        _records
+          ..clear()
+          ..addAll(parsed);
+      } else {
+        // Merge fresh data without dropping other profiles' records.
+        for (final record in parsed) {
+          _records.removeWhere((existing) => existing.id == record.id);
+          _records.add(record);
+        }
+      }
+
       _sortRecords();
       notifyListeners();
+      return parsed;
     } finally {
       _isSyncing = false;
     }

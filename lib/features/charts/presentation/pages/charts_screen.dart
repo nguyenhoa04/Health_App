@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:ui_healthapp/core/network/api_exception.dart';
+import 'package:ui_healthapp/features/auth/auth_dependencies.dart';
+import 'package:ui_healthapp/features/auth/domain/usecases/get_cached_user_usecase.dart';
 
 import '../../../profile/data/profile_storage.dart';
 import '../../../health/data/health_record_storage.dart';
@@ -17,6 +19,8 @@ class _ChartsScreenState extends State<ChartsScreen> {
   ProfileData? _selectedProfile;
   String _selectedPeriod = '7 ngày';
   late final HealthRecordStorage _storage;
+  late final GetCachedUserUseCase _getCachedUserUseCase;
+  bool _isLoadingProfiles = true;
 
   final List<String> _periods = ['7 ngày', '30 ngày', '3 tháng'];
 
@@ -25,10 +29,30 @@ class _ChartsScreenState extends State<ChartsScreen> {
     super.initState();
     _storage = HealthRecordStorage();
     _storage.addListener(_handleStorageChanged);
+    _getCachedUserUseCase = GetCachedUserUseCase(
+      AuthDependencies.buildRepository(),
+    );
+    _loadProfiles();
+  }
 
-    List<ProfileData> profiles = ProfileStorage().getAllProfiles();
-    if (profiles.isNotEmpty) {
-      _selectedProfile = profiles.first;
+  Future<void> _loadProfiles() async {
+    try {
+      final user = await _getCachedUserUseCase();
+      if (user != null) {
+        await ProfileStorage().initialize(userId: user.id);
+        final profiles = ProfileStorage().getAllProfiles();
+        if (profiles.isNotEmpty) {
+          _selectedProfile = profiles.first;
+        }
+      }
+    } catch (_) {
+      _showMessage('Không thể tải hồ sơ thành viên.');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoadingProfiles = false;
+        });
+      }
     }
   }
 
@@ -66,9 +90,11 @@ class _ChartsScreenState extends State<ChartsScreen> {
         centerTitle: true,
         elevation: 0,
       ),
-      body: profiles.isEmpty
-          ? const ChartsEmptyState()
-          : Column(
+      body: _isLoadingProfiles
+          ? const Center(child: CircularProgressIndicator())
+          : profiles.isEmpty
+              ? const ChartsEmptyState()
+              : Column(
               children: [
                 ChartsFilterSection(
                   profiles: profiles,

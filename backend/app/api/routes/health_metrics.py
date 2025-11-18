@@ -1,11 +1,13 @@
 from datetime import date, datetime, timezone
+import uuid
 from typing import Any
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
-from pydantic import ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.orm import Session
 
 from app.crud import health_metric as health_metric_crud
+from app.crud import measurement_session as session_crud
 from app.crud import user as user_crud
 from app.db.session import get_db
 from app.models.health_metric import HealthMetric
@@ -16,6 +18,12 @@ from app.schemas.health_metric import (
     HealthMetricUpdate,
     MetricType,
     MetricsAggregateSummary,
+)
+from app.schemas.measurement_session import (
+    MeasurementSessionCreate,
+    MeasurementSessionRead,
+    MeasurementSessionStatus,
+    compute_expiry,
 )
 from app.services.notification_manager import notification_manager
 
@@ -38,6 +46,12 @@ _METRIC_TYPE_ALIASES: dict[str, MetricType] = {
     "body-mass-index": MetricType.bmi,
     "body mass index": MetricType.bmi,
 }
+
+
+class SessionHeartRatePayload(BaseModel):
+    heart_rate: int | None = Field(default=None, description="Heart rate in bpm")
+    metric_value: int | None = Field(default=None, description="Alias for heart_rate, accepts bpm")
+    recorded_at: datetime | None = Field(default=None, description="ISO datetime, defaults to now")
 
 
 async def _emit_metric_event(event: str, metric: HealthMetricRead) -> None:
@@ -79,9 +93,99 @@ def read_metrics(
     )
 
 
+@router.post(
+    "/measurement-sessions",
+    response_model=MeasurementSessionRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_measurement_session(
+    payload: MeasurementSessionCreate = Body(...),
+    db: Session = Depends(get_db),
+):
+    if not user_crud.get_user(db, payload.user_id):
+        raise HTTPException(status_code=404, detail="User not found")
+    expires_at = compute_expiry(payload.duration_seconds)
+    session_id = uuid.uuid4().hex
+    session = session_crud.create_session(db, payload, session_id=session_id, expires_at=expires_at)
+    return MeasurementSessionRead.model_validate(session)
+
+
+@router.get(
+    "/devices/{device_id}/active-session",
+    response_model=MeasurementSessionRead,
+)
+def get_active_session_for_device(device_id: str, db: Session = Depends(get_db)):
+    session = session_crud.get_active_for_device(db, device_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="No active session")
+    return MeasurementSessionRead.model_validate(session)
+
+
+@router.post(
+    "/measurement-sessions/{session_id}/stop",
+    response_model=MeasurementSessionRead,
+)
+def stop_measurement_session(session_id: str, db: Session = Depends(get_db)):
+    session = session_crud.get_session(db, session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found or expired")
+    if session.status != MeasurementSessionStatus.active.value:
+        raise HTTPException(status_code=400, detail="Session is not active")
+    updated = session_crud.stop_session(db, session, MeasurementSessionStatus.completed)
+    return MeasurementSessionRead.model_validate(updated)
+
+
+@router.post(
+    "/measurement-sessions/{session_id}/metrics",
+    response_model=HealthMetricRead,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_metric_for_session(
+    session_id: str,
+    payload: SessionHeartRatePayload = Body(...),
+    db: Session = Depends(get_db),
+):
+    session = session_crud.get_session(db, session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found or expired")
+
+    heart_rate = payload.heart_rate if payload.heart_rate is not None else payload.metric_value
+    if heart_rate is None:
+        raise HTTPException(status_code=400, detail="heart_rate is required")
+
+    recorded_at = payload.recorded_at or datetime.now(timezone.utc)
+    metric_in = HealthMetricCreate(
+        user_id=session.user_id,
+        profile_id=session.profile_id,
+        profile_name=session.profile_name,
+        metric_type=MetricType.heart_rate,
+        recorded_at=recorded_at,
+        heart_rate=heart_rate,
+        session_id=session.id,
+    )
+    created_metric = health_metric_crud.create_metric(db, metric_in)
+    metric_read = HealthMetricRead.model_validate(created_metric)
+    await _emit_metric_event("metrics.created", metric_read)
+    return metric_read
+
+
 @router.post("", response_model=HealthMetricRead, status_code=status.HTTP_201_CREATED)
 async def create_metric(metric_payload: dict[str, Any] = Body(...), db: Session = Depends(get_db)):
     metric_in = _parse_metric_payload(metric_payload)
+
+    session_override = None
+    if metric_in.session_id:
+        session_override = session_crud.get_session(db, metric_in.session_id)
+        if not session_override:
+            raise HTTPException(status_code=404, detail="Session not found or expired")
+        if session_override.status != MeasurementSessionStatus.active.value:
+            raise HTTPException(status_code=400, detail="Session is not active")
+
+    if session_override:
+        metric_in.user_id = session_override.user_id
+        metric_in.profile_id = session_override.profile_id
+        metric_in.profile_name = session_override.profile_name
+
     if not user_crud.get_user(db, metric_in.user_id):
         raise HTTPException(status_code=404, detail="User not found")
     _validate_metric_payload(metric_in.metric_type, metric_in.model_dump())
@@ -283,6 +387,7 @@ def _coerce_simplified_metric_payload(payload: dict[str, Any]) -> dict[str, Any]
         "systolic": _first_present(payload, "systolic", "systolicValue"),
         "diastolic": _first_present(payload, "diastolic", "diastolicValue"),
         "heart_rate": _first_present(payload, "heart_rate", "heartRate"),
+        "session_id": _first_present(payload, "session_id", "sessionId"),
         "notes": payload.get("notes"),
     }
 

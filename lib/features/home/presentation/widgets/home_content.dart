@@ -31,6 +31,7 @@ class _HomeContentState extends State<HomeContent> {
   late final HealthRecordStorage _storage;
   late final HealthInsightsService _insightsService;
   late final GetCachedUserUseCase _getCachedUserUseCase;
+  late final ProfileStorage _profileStorage;
   List<HealthRecord> _records = [];
   List<HealthRecord> _recentRecords = [];
   List<HealthAlert> _serverAlerts = [];
@@ -45,6 +46,8 @@ class _HomeContentState extends State<HomeContent> {
     super.initState();
     _storage = HealthRecordStorage();
     _storage.addListener(_handleStorageChanged);
+    _profileStorage = ProfileStorage();
+    _profileStorage.addListener(_handleProfileChanged);
     _insightsService = HealthInsightsService();
     _getCachedUserUseCase = GetCachedUserUseCase(
       AuthDependencies.buildRepository(),
@@ -55,6 +58,7 @@ class _HomeContentState extends State<HomeContent> {
   @override
   void dispose() {
     _storage.removeListener(_handleStorageChanged);
+    _profileStorage.removeListener(_handleProfileChanged);
     super.dispose();
   }
 
@@ -63,6 +67,7 @@ class _HomeContentState extends State<HomeContent> {
       final user = await _getCachedUserUseCase();
       if (user != null) {
         await _storage.initialize(userId: user.id);
+        await _profileStorage.initialize(userId: user.id);
         _currentUserId = user.id; // Set current user ID
       }
       if (!mounted) return;
@@ -95,6 +100,12 @@ class _HomeContentState extends State<HomeContent> {
       _records = _storage.getAllRecords();
       _isLoadingRecords = false;
     });
+  }
+
+  void _handleProfileChanged() {
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   Future<void> _loadInsights(int userId) async {
@@ -134,7 +145,7 @@ class _HomeContentState extends State<HomeContent> {
   @override
   Widget build(BuildContext context) {
     final profileCount =
-        _metricsSummary?.profilesTracked ?? ProfileStorage().count;
+        _metricsSummary?.profilesTracked ?? _profileStorage.count;
     final totalRecords = _metricsSummary?.totalRecords ?? _records.length;
     final lastUpdatedLabel = _formatSummaryTime(
       _metricsSummary?.latestRecordedAt,
@@ -481,7 +492,7 @@ class _HomeContentState extends State<HomeContent> {
     List<HealthRecord> healthRecords = List<HealthRecord>.from(_records);
     healthRecords.sort((a, b) => b.recordDate.compareTo(a.recordDate));
 
-    List<ProfileData> profiles = ProfileStorage().getAllProfiles();
+    List<ProfileData> profiles = _profileStorage.getAllProfiles();
 
     List<NotificationItem> notifications = [];
 

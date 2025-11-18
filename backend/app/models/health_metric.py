@@ -21,6 +21,7 @@ class HealthMetric(Base):
     systolic: Mapped[int | None] = mapped_column(Integer, nullable=True)
     diastolic: Mapped[int | None] = mapped_column(Integer, nullable=True)
     heart_rate: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    session_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     user: Mapped["User"] = relationship("User", back_populates="health_metrics")

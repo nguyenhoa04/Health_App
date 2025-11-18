@@ -111,3 +111,12 @@ Blood pressure entries must include `systolic` and `diastolic`, while heart rate
 must include `heart_rate`. See `app/schemas/health_metric.py` for the full contract.
 
 These endpoints provide a baseline for integrating the Flutter app. Extend the models/routers to cover the remainder of the product requirements.
+
+> Quick note for simple scripts/devices: the same routes are also available without the version prefix, e.g. `POST /api/metrics` or `POST /metrics` will hit the same handler as `POST /api/v1/metrics`.
+
+### Measurement sessions (for ESP32 heart-rate flow)
+- `POST /api/v1/metrics/measurement-sessions` body: `{ "user_id": 1, "profile_id": "child_01", "profile_name": "Bé Na", "device_id": "esp32-demo", "duration_seconds": 10 }` → returns `session_id`, `expires_at` (default 10s).
+- `GET /api/v1/metrics/devices/{device_id}/active-session` → returns the active session for that device or 404 when expired/none.
+- `POST /api/v1/metrics/measurement-sessions/{session_id}/stop` → marks the session completed so devices stop streaming.
+- `POST /api/v1/metrics/measurement-sessions/{session_id}/metrics` body: `{ "heart_rate": 85 }` (or `{ "metric_value": 85 }`) → records a heart-rate metric for the active session/user/profile.
+- Device-friendly post: `POST /api/v1/metrics` with payload from ESP32 example (keys like `userId`, `metricType: "hr"`, `metricValue`, `profileId`, `profileName`, `sessionId`). When `sessionId` is present, the backend ties the reading to that session/user/profile and requires the session to still be active.

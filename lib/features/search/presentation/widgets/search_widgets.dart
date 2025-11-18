@@ -248,7 +248,7 @@ class ProfileResultCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  profile.role,
+                  profile.role ?? 'Chưa chọn',
                   style: TextStyle(
                     fontSize: 12,
                     color: roleColor,
@@ -282,7 +282,7 @@ class ProfileResultCard extends StatelessWidget {
     );
   }
 
-  Color _roleColor(String role) {
+  Color _roleColor(String? role) {
     switch (role) {
       case 'Bố':
         return Colors.blue;
@@ -368,11 +368,11 @@ class ProfileDetailSheetContent extends StatelessWidget {
               color: roleColor.withOpacity(0.1),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Text(
-              profile.role,
-              style: TextStyle(
-                fontSize: 14,
-                color: roleColor,
+              child: Text(
+                profile.role ?? 'Chưa chọn',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: roleColor,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -382,7 +382,7 @@ class ProfileDetailSheetContent extends StatelessWidget {
           _detailRow(
             profile.gender == 'Nam' ? Icons.male : Icons.female,
             'Giới tính',
-            profile.gender,
+            profile.gender ?? 'Chưa chọn',
           ),
           const SizedBox(height: 24),
           SizedBox(
@@ -433,7 +433,7 @@ class ProfileDetailSheetContent extends StatelessWidget {
     );
   }
 
-  Color _roleColor(String role) {
+  Color _roleColor(String? role) {
     switch (role) {
       case 'Bố':
         return Colors.blue;

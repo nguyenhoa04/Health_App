@@ -9,8 +9,13 @@ import '../widgets/add_health_record_widgets.dart';
 
 class AddHealthRecordScreen extends StatefulWidget {
   final HealthRecordType type;
+  final ProfileData? initialProfile;
 
-  const AddHealthRecordScreen({super.key, required this.type});
+  const AddHealthRecordScreen({
+    super.key,
+    required this.type,
+    this.initialProfile,
+  });
 
   @override
   State<AddHealthRecordScreen> createState() => _AddHealthRecordScreenState();
@@ -43,6 +48,7 @@ class _AddHealthRecordScreenState extends State<AddHealthRecordScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedProfile = widget.initialProfile;
     _getCachedUserUseCase = GetCachedUserUseCase(
       AuthDependencies.buildRepository(),
     );
@@ -50,11 +56,22 @@ class _AddHealthRecordScreenState extends State<AddHealthRecordScreen> {
   }
 
   Future<void> _loadCurrentUser() async {
-    final user = await _getCachedUserUseCase();
-    if (!mounted) return;
-    setState(() {
-      _currentUserId = user?.id;
-    });
+    try {
+      final user = await _getCachedUserUseCase();
+      if (!mounted) return;
+      setState(() {
+        _currentUserId = user?.id;
+      });
+      if (user != null) {
+        await ProfileStorage().initialize(userId: user.id);
+        if (mounted) {
+          setState(() {});
+        }
+      }
+    } catch (_) {
+      if (!mounted) return;
+      _showMessage('Không thể tải hồ sơ thành viên.', true);
+    }
   }
 
   String _getTypeTitle() {
@@ -191,6 +208,13 @@ class _AddHealthRecordScreenState extends State<AddHealthRecordScreen> {
   @override
   Widget build(BuildContext context) {
     List<ProfileData> profiles = ProfileStorage().getAllProfiles();
+    final selectedProfile = (_selectedProfile != null &&
+            profiles.any((profile) => profile.id == _selectedProfile!.id))
+        ? _selectedProfile
+        : null;
+    if (selectedProfile == null && _selectedProfile != null) {
+      _selectedProfile = null;
+    }
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
@@ -217,7 +241,7 @@ class _AddHealthRecordScreenState extends State<AddHealthRecordScreen> {
                     const SizedBox(height: 12),
                     HealthProfileSelector(
                       profiles: profiles,
-                      selectedProfile: _selectedProfile,
+                      selectedProfile: selectedProfile,
                       onChanged: (value) {
                         setState(() {
                           _selectedProfile = value;
